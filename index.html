@@ -67,6 +67,10 @@
   <div class="curtain left"></div><div class="curtain right"></div><div class="valance"></div>
   <div class="title">THE LAST SYMPHONY</div>
   <div class="stage-floor"><div class="floor-lines"></div></div>
+  <!-- 組員 CSS 已定義、但原檔沒放進畫面的：指揮台、譜架、像素小指揮家 -->
+  <div class="platform"></div>
+  <div class="music-stand"><div class="stand-top"></div><div class="stand-pole"></div></div>
+  <div class="conductor"><div class="head"></div><div class="body"></div><div class="arm l"></div><div class="arm r"><div class="baton"></div></div></div>
   <div class="notes">
     <span style="left:27%;top:60%;animation-delay:-3s">♪</span>
     <span style="left:72%;top:68%;animation-delay:-6s">♫</span>
@@ -122,7 +126,7 @@ const CHARS = [
 //  畫面
 // ============================================================
 const cv = document.getElementById('stage');
-const bgEl = document.getElementById('bg');
+const bgEl = document.getElementById('bg'), bgStageEl = bgEl.querySelector('.bgstage');
 const g = cv.getContext('2d');
 const camCv = document.getElementById('cam');
 const cg = camCv.getContext('2d');
@@ -378,9 +382,16 @@ function draw(t,dt,gs,sinceBeat){
   // 節拍脈衝
   let pulse=0; game.pulses=game.pulses.filter(p=>AC&&AC.currentTime-p<0.4); for(const p of game.pulses){ const k=AC.currentTime-p; if(k>=0) pulse=Math.max(pulse,1-k/0.25); }
 
-  const N=CHARS.length, gap=Math.min(220,W/(N+1)), baseY=H*0.66, R=Math.min(62,gap*0.32);
+  // 五隻精靈排成半圓，圍著背景中央的像素小指揮家（中間空出來）
+  const N=CHARS.length, SR=bgStageEl.getBoundingClientRect();
+  const cx=SR.left+SR.width*0.5, floorY=SR.top+SR.height*0.83, backY=SR.top+SR.height*0.545, rx=SR.width*0.34;
+  const gap=SR.width*0.17;
   CHARS.forEach((c,i)=>{
-    const s=c.state; s.home = W/2+(i-(N-1)/2)*gap;
+    const s=c.state; const a=Math.PI*(1-i/(N-1)), dep=Math.sin(a); // dep：越後排越接近 1
+    s.home = cx+Math.cos(a)*rx;
+    const feetY = floorY-dep*(floorY-backY);
+    const R = Math.min(72, SR.width*0.048)*(1-0.22*dep); // 後排稍微小一點，有遠近感
+    const baseY = feetY-R*0.95;
     if(game.phase==='idle'){ // 自由活動
       s.vx += (Math.random()-.5)*40*dt; s.vx*=0.98; s.x = (s.x||s.home)+s.vx*dt*20; s.x += (s.home-s.x)*0.002; s.y=baseY;
     } else { s.x += (s.home-s.x)*Math.min(1,dt*4); s.y=baseY; }
@@ -399,7 +410,7 @@ function draw(t,dt,gs,sinceBeat){
     if(c.key==='boom' && FIRE.calm) drawFire(c,x,y,R,r,t,playing);
     else drawSprite(x,y,r,c.color,eyes,sq,rot,t,i);
     // 名牌
-    g.fillStyle='#f2efe699'; g.font='13px sans-serif'; g.textAlign='center'; g.fillText(`${c.part}`, s.home, baseY+R+34);
+    g.fillStyle='#f2efe699'; g.font='13px sans-serif'; g.textAlign='center'; g.fillText(`${c.part}`, s.home, feetY+18);
     if(c.key==='sleep'&&s.wild){ g.fillStyle='#f2efe6'; g.font='bold 22px sans-serif'; g.fillText('Z z', x+r, y-r-10-Math.sin(t*2)*6); }
     if(c.key==='slow'&&s.wild){ g.fillStyle='#5aa9ff'; g.beginPath(); g.arc(x+r*0.8,y-r*0.6+((t*30)%20),5,0,7); g.fill(); }
     if(s.wild) drawPrompt(c,x,Math.min(y,baseY)-r-70,t);
