@@ -407,12 +407,12 @@ function draw(t,dt,gs,sinceBeat){
       if(c.key==='off'){ sq = 1+Math.sin(t*17)*0.25; rot=Math.sin(t*11)*0.25; eyes='swirl'; }
     }
     if(game.phase==='enter'||game.phase==='finale'){ eyes='open'; }
-    if(c.key==='boom' && FIRE.calm) drawFire(c,x,y,R,r,t,playing);
+    if(ART[c.key] && ART[c.key].calm) drawArt(c,x,y,R,r,t,playing);
     else drawSprite(x,y,r,c.color,eyes,sq,rot,t,i);
     // 名牌
     g.fillStyle='#f2efe699'; g.font='13px sans-serif'; g.textAlign='center'; g.fillText(`${c.part}`, s.home, feetY+18);
     if(c.key==='sleep'&&s.wild){ g.fillStyle='#f2efe6'; g.font='bold 22px sans-serif'; g.fillText('Z z', x+r, y-r-10-Math.sin(t*2)*6); }
-    if(c.key==='slow'&&s.wild){ g.fillStyle='#5aa9ff'; g.beginPath(); g.arc(x+r*0.8,y-r*0.6+((t*30)%20),5,0,7); g.fill(); }
+    if(c.key==='slow'&&s.wild&&!ART.slow.calm){ g.fillStyle='#5aa9ff'; g.beginPath(); g.arc(x+r*0.8,y-r*0.6+((t*30)%20),5,0,7); g.fill(); }
     if(s.wild) drawPrompt(c,x,Math.min(y,baseY)-r-70,t);
     if(t-s.fixedAt<0.8){ g.strokeStyle=`rgba(255,255,255,${1-(t-s.fixedAt)/0.8})`; g.lineWidth=3; g.beginPath(); g.arc(x,y,r+(t-s.fixedAt)*80,0,7); g.stroke(); }
   });
@@ -443,9 +443,10 @@ function draw(t,dt,gs,sinceBeat){
 function big(s,y){ g.font='bold 30px sans-serif'; g.fillText(s,W/2,y); }
 function small(s,y){ g.font='18px sans-serif'; g.fillStyle='#f2efe6aa'; g.fillText(s,W/2,y); g.fillStyle='#f2efe6'; }
 
-// ---------- 暴衝精靈：使用手繪圖（載入時自動去背） ----------
-const FIRE = {};
-function loadCutout(name, src){
+// ---------- 手繪角色圖（載入時自動去背） ----------
+// 每隻角色五張：calm 待機、happy 演奏中、wild1~3 失控三階段
+const ART = { boom:{}, slow:{} };
+function loadCutout(key, name, src){
   const img = new Image();
   img.onload = () => {
     const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
@@ -467,24 +468,35 @@ function loadCutout(name, src){
     let x0=w,y0=h,x1=0,y1=0; for(let j=0;j<h;j++) for(let i=0;i<w;i++) if(p[(j*w+i)*4+3]>20){ if(i<x0)x0=i; if(i>x1)x1=i; if(j<y0)y0=j; if(j>y1)y1=j; }
     x.putImageData(d,0,0);
     const o=document.createElement('canvas'); o.width=x1-x0+1; o.height=y1-y0+1; o.getContext('2d').drawImage(c,-x0,-y0);
-    FIRE[name]=o;
+    ART[key][name]=o;
   };
   img.src = src;
 }
-loadCutout('calm','assets/fire_calm.webp');
-loadCutout('happy','assets/fire_happy.webp');
-loadCutout('angry1','assets/fire_angry1.webp');
-loadCutout('angry2','assets/fire_angry2.jpg');
-loadCutout('angry3','assets/fire_angry3.webp');
+// 暴衝精靈（火）
+loadCutout('boom','calm','assets/fire_calm.webp');
+loadCutout('boom','happy','assets/fire_happy.webp');
+loadCutout('boom','wild1','assets/fire_angry1.webp');
+loadCutout('boom','wild2','assets/fire_angry2.jpg');
+loadCutout('boom','wild3','assets/fire_angry3.webp');
+// 慢半拍精靈（水）：越拖越慢 → 擔心 → 融化 → 攤成一灘
+loadCutout('slow','calm','assets/water_calm.webp');
+loadCutout('slow','happy','assets/water_happy.webp');
+loadCutout('slow','wild1','assets/water_slow1.webp');
+loadCutout('slow','wild2','assets/water_slow2.webp');
+loadCutout('slow','wild3','assets/water_slow3.webp');
 
-function drawFire(c,x,y,R,r,t,playing){
-  const s=c.state; let im=FIRE.calm, scale=1, shake=0;
-  if(s.wild){ const k=s.wildFor; im = k<1.5?FIRE.angry1 : k<3.5?FIRE.angry2 : FIRE.angry3; scale=r/R; shake=Math.min(6,1+k*1.5); }
-  else if(playing || t-s.fixedAt<1.5) im=FIRE.happy;
-  im = im||FIRE.calm;
-  const wPx = R*2.3*scale, hPx = wPx*im.height/im.width;
+function drawArt(c,x,y,R,r,t,playing){
+  const A=ART[c.key], s=c.state; let im=A.calm, grow=1, shake=0, sway=0;
+  if(s.wild){ const k=s.wildFor; im = k<1.5?A.wild1 : k<3.5?A.wild2 : A.wild3;
+    if(c.key==='boom'){ grow=r/R; shake=Math.min(6,1+k*1.5); }   // 火：越來越大、發抖
+    if(c.key==='slow'){ sway=Math.sin(t*1.5)*3; } }              // 水：慢慢晃
+  else if(playing || t-s.fixedAt<1.5) im=A.happy;
+  im = im||A.calm;
+  // 以待機圖寬度為基準縮放，同一隻角色各張圖比例一致（例如水攤開會變寬）
+  const k = R*2.3/A.calm.width*grow;
+  const wPx = Math.min(im.width*k, R*3.4*grow), hPx = wPx*im.height/im.width;
   const footY = y + R*0.95; // 腳底對齊原本小精靈的位置
-  g.drawImage(im, x - wPx/2 + (Math.random()-.5)*shake, footY - hPx + (Math.random()-.5)*shake, wPx, hPx);
+  g.drawImage(im, x - wPx/2 + sway + (Math.random()-.5)*shake, footY - hPx + (Math.random()-.5)*shake, wPx, hPx);
 }
 
 function drawSprite(x,y,r,col,eyes,sq,rot,t,i){
@@ -567,7 +579,7 @@ document.getElementById('btnCam').onclick=async()=>{
   catch(e){ console.error(e); startEl.innerHTML='<p>攝影機或模型載入失敗：'+e.message+'</p><p>改用鍵盤模式，按 Enter 開始</p>'; setTimeout(()=>startEl.remove(),2500); camCv.style.display='none'; }
 };
 document.getElementById('btnKey').onclick=()=>{ initAudio(); startEl.remove(); camCv.style.display='none'; };
-window.__dbg = { CHARS, game, FIRE }; // 除錯用
+window.__dbg = { CHARS, game, ART }; // 除錯用
 setInterval(()=>tick(performance.now()),16); // 用 setInterval 而非 rAF，視窗被遮住時邏輯仍持續
 </script>
 </body>
