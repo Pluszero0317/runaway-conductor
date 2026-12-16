@@ -6,7 +6,50 @@
 <title>失控的指揮家 — 原型</title>
 <style>
   html,body{margin:0;height:100%;background:#0e0f14;overflow:hidden;font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;color:#f2efe6}
-  canvas#stage{display:block;width:100vw;height:100vh}
+  canvas#stage{display:block;width:100vw;height:100vh;position:fixed;inset:0;z-index:1}
+
+  /* ===== 背景：像素交響舞台（組員提供）===== */
+  #bg{position:fixed;inset:0;z-index:0;display:grid;place-items:center;background:#05060d;font-family:monospace;transition:filter .3s}
+  #bg *{box-sizing:border-box}
+  #bg .bgstage{position:relative;width:min(100vw,177.7778vh);height:min(100vh,56.25vw);aspect-ratio:16/9;overflow:hidden;isolation:isolate;
+    background:radial-gradient(ellipse at 50% 42%, rgba(153,125,67,.38), transparent 52%),linear-gradient(#171522 0%, #242234 52%, #11111b 100%);image-rendering:pixelated}
+  #bg .grain{position:absolute;inset:0;opacity:.11;pointer-events:none;z-index:20;background-image:radial-gradient(#d9d6c9 0.55px,transparent .7px);background-size:5px 5px;mix-blend-mode:screen}
+  #bg .back-wall{position:absolute;inset:0 0 24%;background:repeating-linear-gradient(90deg, transparent 0 9.5%, rgba(192,157,91,.10) 9.7% 10%, transparent 10.2% 19.5%),linear-gradient(180deg,#101322,#171a2a 75%,#111321)}
+  #bg .arch{position:absolute;left:19%;right:19%;top:7%;height:67%;border:8px solid rgba(145,119,76,.42);border-bottom:0;border-radius:50% 50% 0 0/35% 35% 0 0;box-shadow:inset 0 0 0 7px rgba(7,8,15,.6),0 0 22px rgba(199,160,91,.12)}
+  #bg .curtain{position:absolute;top:0;height:78%;width:23%;z-index:3;background:repeating-linear-gradient(90deg,#4b1427 0 5%,#681d35 5% 11%,#351020 11% 16%);box-shadow:inset -18px 0 25px #170914, inset 12px 0 15px rgba(222,132,115,.12)}
+  #bg .curtain.left{left:-2%;clip-path:polygon(0 0,100% 0,92% 100%,0 94%)}
+  #bg .curtain.right{right:-2%;transform:scaleX(-1);clip-path:polygon(0 0,100% 0,92% 100%,0 94%)}
+  #bg .valance{position:absolute;z-index:4;top:-2%;left:0;width:100%;height:12%;background:repeating-linear-gradient(90deg,#4a1426 0 4%,#76223b 4% 8%,#35101f 8% 12%);
+    clip-path:polygon(0 0,100% 0,100% 45%,94% 100%,88% 45%,82% 100%,76% 45%,70% 100%,64% 45%,58% 100%,52% 45%,46% 100%,40% 45%,34% 100%,28% 45%,22% 100%,16% 45%,10% 100%,4% 45%,0 100%)}
+  #bg .light-beam{position:absolute;z-index:2;top:7%;left:50%;width:62%;height:82%;transform:translateX(-50%);transform-origin:50% 0;background:linear-gradient(180deg,rgba(255,224,143,.48),rgba(245,205,119,.22) 52%,transparent);clip-path:polygon(47% 0,53% 0,100% 100%,0 100%);filter:blur(3px);animation:beam 8s ease-in-out infinite alternate}
+  #bg .spot{position:absolute;z-index:2;left:50%;bottom:13%;width:52%;height:33%;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse,rgba(255,225,157,.30),rgba(226,190,117,.13) 46%,transparent 74%);animation:spot 5s ease-in-out infinite alternate}
+  #bg .stage-floor{position:absolute;z-index:1;left:0;right:0;bottom:0;height:29%;background:linear-gradient(180deg,#292432,#12121b 76%);border-top:3px solid rgba(180,148,91,.36)}
+  #bg .floor-lines{position:absolute;inset:0;opacity:.25;background:repeating-linear-gradient(90deg,transparent 0 9.9%,rgba(151,141,133,.28) 10% 10.15%),repeating-linear-gradient(0deg,transparent 0 29%,rgba(151,141,133,.18) 29.3% 29.6%)}
+  #bg .platform{position:absolute;z-index:5;left:50%;bottom:13%;width:27%;height:8%;transform:translateX(-50%);background:linear-gradient(#393849,#171723);clip-path:polygon(8% 0,92% 0,100% 100%,0 100%);border-top:2px solid #88724e}
+  #bg .music-stand{position:absolute;z-index:7;left:50%;bottom:20%;width:5%;height:18%;transform:translateX(-50%)}
+  #bg .stand-top{position:absolute;top:0;left:0;width:100%;height:43%;background:#151722;border:2px solid #a58b5d;clip-path:polygon(8% 0,100% 0,92% 100%,0 100%)}
+  #bg .stand-pole{position:absolute;left:48%;top:42%;width:4%;height:58%;background:#8d7954}
+  #bg .conductor{position:absolute;z-index:8;left:50%;bottom:21%;width:5%;height:14%;transform:translateX(-50%);animation:conduct 2.8s ease-in-out infinite}
+  #bg .head{position:absolute;top:0;left:34%;width:32%;height:27%;background:#d8c4a0;box-shadow:inset -4px 0 #8e7d72}
+  #bg .body{position:absolute;top:25%;left:15%;width:70%;height:57%;background:#171925;clip-path:polygon(24% 0,76% 0,100% 100%,0 100%);border-bottom:3px solid #b49a68}
+  #bg .arm{position:absolute;top:35%;width:43%;height:7%;background:#d8c4a0;transform-origin:100% 50%}
+  #bg .arm.l{left:-17%;transform:rotate(26deg);animation:armL 1.4s ease-in-out infinite alternate}
+  #bg .arm.r{right:-17%;transform-origin:0 50%;transform:rotate(-34deg);animation:armR 1.2s ease-in-out infinite alternate}
+  #bg .baton{position:absolute;right:-46%;top:12%;width:48%;height:3px;background:#e4d6b2;transform:rotate(-34deg);transform-origin:left}
+  #bg .dust{position:absolute;z-index:9;inset:0;pointer-events:none}
+  #bg .dust i{position:absolute;width:3px;height:3px;background:#e8d7a8;opacity:0;box-shadow:0 0 7px 2px rgba(255,218,143,.55);animation:float var(--t) linear infinite}
+  #bg .notes{position:absolute;z-index:8;inset:0;pointer-events:none}
+  #bg .notes span{position:absolute;color:rgba(218,203,160,.55);font-size:clamp(14px,2vw,27px);animation:note 9s linear infinite}
+  #bg .title{position:absolute;z-index:10;top:12%;left:50%;transform:translateX(-50%);color:rgba(226,213,177,.68);letter-spacing:.38em;font-size:clamp(10px,1.15vw,16px);text-shadow:0 0 12px rgba(216,190,133,.24);white-space:nowrap}
+  #bg .edge{position:absolute;z-index:19;inset:0;box-shadow:inset 0 0 65px 22px rgba(3,4,10,.72);pointer-events:none}
+  @keyframes beam{from{transform:translateX(-50%) rotate(-2deg);opacity:.72}to{transform:translateX(-50%) rotate(2deg);opacity:1}}
+  @keyframes spot{from{opacity:.55;transform:translateX(-50%) scale(.94)}to{opacity:1;transform:translateX(-50%) scale(1.06)}}
+  @keyframes conduct{0%,100%{transform:translateX(-50%) rotate(-2deg)}50%{transform:translateX(-50%) rotate(3deg)}}
+  @keyframes armL{from{transform:rotate(15deg)}to{transform:rotate(48deg)}}
+  @keyframes armR{from{transform:rotate(-48deg)}to{transform:rotate(-15deg)}}
+  @keyframes float{0%{transform:translate(0,0);opacity:0}15%{opacity:.55}85%{opacity:.3}100%{transform:translate(var(--dx),-90px);opacity:0}}
+  @keyframes note{0%{transform:translateY(35px);opacity:0}15%{opacity:.5}85%{opacity:.35}100%{transform:translateY(-180px);opacity:0}}
+  @media (prefers-reduced-motion: reduce){#bg *,#bg *::before,#bg *::after{animation:none!important}}
   video{display:none}
   #cam{position:fixed;right:16px;bottom:16px;width:240px;height:180px;border-radius:10px;border:1px solid #ffffff30;background:#000}
   #help{position:fixed;left:16px;bottom:12px;font-size:12px;opacity:.55;line-height:1.6}
@@ -17,6 +60,28 @@
 </style>
 </head>
 <body>
+<!-- 背景：像素交響舞台（組員提供） -->
+<div id="bg"><div class="bgstage" aria-label="像素風交響樂舞台循環背景">
+  <div class="back-wall"></div><div class="arch"></div>
+  <div class="light-beam"></div><div class="spot"></div>
+  <div class="curtain left"></div><div class="curtain right"></div><div class="valance"></div>
+  <div class="title">THE LAST SYMPHONY</div>
+  <div class="stage-floor"><div class="floor-lines"></div></div>
+  <div class="notes">
+    <span style="left:27%;top:60%;animation-delay:-3s">♪</span>
+    <span style="left:72%;top:68%;animation-delay:-6s">♫</span>
+    <span style="left:36%;top:76%;animation-delay:-1s">♬</span>
+    <span style="left:64%;top:54%;animation-delay:-5s">♪</span>
+  </div>
+  <div class="dust" id="dust"></div><div class="grain"></div><div class="edge"></div>
+</div></div>
+<script>
+  // 背景粒子（組員原本的程式）
+  (()=>{ const dust=document.getElementById('dust');
+  for(let i=0;i<34;i++){ const p=document.createElement('i'); const x=(i*37+13)%100, y=(i*53+17)%100;
+    p.style.left=x+'%'; p.style.top=y+'%'; p.style.setProperty('--t',(7+(i%9)*1.15)+'s');
+    p.style.setProperty('--dx',(((i*19)%80)-40)+'px'); p.style.animationDelay=(-((i*1.73)%14))+'s'; dust.appendChild(p); } })();
+</script>
 <canvas id="stage"></canvas>
 <canvas id="cam" width="320" height="240"></canvas>
 <video id="video" playsinline muted></video>
@@ -57,6 +122,7 @@ const CHARS = [
 //  畫面
 // ============================================================
 const cv = document.getElementById('stage');
+const bgEl = document.getElementById('bg');
 const g = cv.getContext('2d');
 const camCv = document.getElementById('cam');
 const cg = camCv.getContext('2d');
@@ -306,12 +372,9 @@ function fix(c,t){ c.state.wild=false; c.state.hold=0; c.state.fixedAt=t; game.l
 //  繪圖：小精靈（無嘴、實心眼、方塊腮紅）
 // ============================================================
 function draw(t,dt,gs,sinceBeat){
-  g.fillStyle='#0e0f14'; g.fillRect(0,0,W,H);
-  // 舞台光
-  const lightA = 0.08+0.18*game.energy;
-  const grd=g.createRadialGradient(W/2,H*0.62,10,W/2,H*0.62,W*0.6); grd.addColorStop(0,`rgba(255,240,200,${lightA})`); grd.addColorStop(1,'rgba(0,0,0,0)');
-  g.fillStyle=grd; g.fillRect(0,0,W,H);
-  g.fillStyle='#1a1c25'; g.fillRect(0,H*0.78,W,H*0.22);
+  g.clearRect(0,0,W,H); // 透明，讓後面的像素舞台露出來
+  // 舞台亮度跟著指揮活躍度：停止指揮時舞台變暗
+  const bgF = `brightness(${(0.55+0.45*game.energy).toFixed(2)})`; if(bgEl.style.filter!==bgF) bgEl.style.filter=bgF;
   // 節拍脈衝
   let pulse=0; game.pulses=game.pulses.filter(p=>AC&&AC.currentTime-p<0.4); for(const p of game.pulses){ const k=AC.currentTime-p; if(k>=0) pulse=Math.max(pulse,1-k/0.25); }
 
