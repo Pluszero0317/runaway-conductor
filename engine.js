@@ -708,13 +708,38 @@ setInterval(() => {
 //  畫質：電腦跑不動（每秒不到 50 張）時自動切到省效能畫質；Q 鍵手動切換
 // ------------------------------------------------------------
 let liteManual = false;
+// 省效能畫質：把背景（牆、地板、聚光燈、布簾）拍成一張靜態圖，手繪濾鏡只算一次；指揮家小人保持即時
+const hdBg = $('hdBg');
+let staticBgReady = null;
+function buildStaticBg() {
+  if (staticBgReady) return staticBgReady;
+  staticBgReady = (async () => {
+    const svg = hdBg.querySelector('svg'); if (!svg) return;
+    const clone = svg.cloneNode(true);
+    clone.querySelector('#layer-conductor')?.remove();
+    const wrap = document.createElementNS('http://www.w3.org/2000/svg', 'g'); wrap.setAttribute('class', 'hd-bg');
+    [...clone.childNodes].forEach(n => { if (n.nodeName !== 'defs') wrap.appendChild(n); }); clone.appendChild(wrap);
+    let css = '*{animation:none!important;transition:none!important}';
+    for (const sh of document.styleSheets) { try { for (const r of sh.cssRules) if (r.cssText.includes('.hd-bg') && !r.cssText.includes('.stage')) css += r.cssText.replace(/\.hd-bg\s*\{/g, '.hd-bg, :root {'); } catch { } }
+    const st = document.createElementNS('http://www.w3.org/2000/svg', 'style'); st.textContent = css; clone.insertBefore(st, clone.firstChild);
+    clone.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml' }));
+    const img = new Image(); img.className = 'bg-static'; img.alt = ''; img.src = url;
+    await img.decode().catch(() => { });
+    hdBg.insertBefore(img, svg);
+  })();
+  return staticBgReady;
+}
+async function applyLite(on) {
+  if (on) { await buildStaticBg(); }
+  if (on !== stage.classList.contains('lite')) { stage.classList.toggle('lite', on); hdBg.classList.toggle('static-bg', on && !!hdBg.querySelector('.bg-static')); }
+}
 function setLite(on, manual) {
-  if (manual) liteManual = true;
-  stage.classList.toggle('lite', on);
-  try { localStorage.setItem('runaway-conductor:lite', on ? '1' : '0'); } catch { }
+  if (manual) { liteManual = true; try { localStorage.setItem('runaway-conductor:lite', on ? '1' : '0'); } catch { } }
+  applyLite(on);
   if (manual) showToast(on ? '省效能畫質' : '完整畫質');
 }
-try { const v = localStorage.getItem('runaway-conductor:lite'); if (v === '1') stage.classList.add('lite'); if (v != null) liteManual = true; } catch { }
+try { const v = localStorage.getItem('runaway-conductor:lite'); if (v === '1') applyLite(true); if (v != null) liteManual = true; } catch { }
 (function watchFps() {
   let n = 0, t0 = 0, slow = 0;
   const f = t => {
@@ -722,7 +747,7 @@ try { const v = localStorage.getItem('runaway-conductor:lite'); if (v === '1') s
     if (t - t0 >= 2000) {
       const fps = n * 1000 / (t - t0); n = 0; t0 = t; PERF.pageFps = fps;
       slow = fps < 50 && !document.hidden ? slow + 1 : 0;
-      if (slow >= 2 && !liteManual && !stage.classList.contains('lite')) { stage.classList.add('lite'); showToast('偵測到電腦較吃力，已切換省效能畫質（Q 可切回）'); }
+      if (slow >= 2 && !liteManual && !stage.classList.contains('lite')) { setLite(true, false); showToast('偵測到電腦較吃力，已切換省效能畫質（Q 可切回）'); }
     }
     requestAnimationFrame(f);
   };

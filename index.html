@@ -1104,10 +1104,12 @@
   .staff-help[hidden] {display:none;}
   .mode-badge {position:fixed;left:12px;top:10px;z-index:92;padding:3px 10px;border-radius:99px;background:#2b6b48dd;color:#dfffe9;font:700 13px/1.5 "Chiron GoRound TC",sans-serif;}
   .mode-badge[hidden] {display:none;}
-  /* 省效能畫質（自動偵測或 Q 鍵）：關掉背景的手繪濾鏡與布簾擺動，指揮家小人照常 */
-  .stage.lite .hd-bg *, .stage.lite .hd-bg {filter:none!important;}
+  /* 省效能畫質（自動偵測或 Q 鍵）：背景停止擺動（手繪濾鏡不必每張重算），指揮家小人照常 */
   .stage.lite .hd-bg *:not([class^="conductor-"]) {animation-play-state:paused!important;}
-  .stage.lite .hd-bg .paper-overlay {display:none;}
+  .hd-bg .bg-static {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none;}
+  .hd-bg.static-bg .bg-static {display:block;}
+  .hd-bg.static-bg > svg > g:not(#layer-conductor) {display:none;}
+  .hd-bg.static-bg > svg {background:none!important;position:relative;z-index:1;}
   .stage.lite .dust i {animation-play-state:paused;}
   .stage.lite.climax::after {animation:none;opacity:.6;}
 </style>
