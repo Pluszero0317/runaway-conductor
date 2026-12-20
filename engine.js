@@ -266,52 +266,89 @@ for (const el of spiritEls) { const c = document.createElement('span'); c.classN
 
 // ------------------------------------------------------------
 //  攝影機骨架追蹤（MediaPipe Pose，本機 lib/ 可離線）
-//  ‧ 推論跟著攝影機的新畫面跑（每秒約 30 次），不跟畫面更新搶時間
-//  ‧ 只追蹤 1 人（追蹤模式不必每張都重新搜尋全畫面，快很多）；站太偏邊的人不理會
+//  ‧ 骨架辨識在背景執行緒（pose-worker.js）跑，遊戲畫面完全不會被它拖慢
+//  ‧ 預設用「完整版」模型（較準）；電腦太慢（每張超過 45ms）時自動改用輕量版；F 鍵手動切換
+//  ‧ 只追蹤 1 人；站太偏邊的人不理會
 //  ‧ 骨架點用 One Euro 濾波去抖動：手不動時很穩，手快速移動時幾乎不延遲
-//  ‧ F 鍵切換「精準模型」（較準但較吃效能，需網路下載一次）
+//  ‧ 背景執行緒不能用時（例如直接雙擊 index.html），退回在主執行緒跑輕量版
 // ------------------------------------------------------------
-let pose = null, vision = null, fileset = null, useCam = false, lastPoseAt = -99, lastVT = -1, busy = false, model = 'lite';
+let useCam = false, lastPoseAt = -99, lastVT = -1, busy = false, model = 'full';
+let worker = null, workerReady = false, mainPose = null;
 const video = $('camVideo'), camCv = $('camView'), cg = camCv.getContext('2d');
 const P = { ok: false };
-const PERF = { poseMs: 0, camFps: 0, camN: 0, camT: 0, skip: false, renderFps: 0, rN: 0, rT: 0 };
-const MODEL_URL = {
-  lite: ['./lib/pose_landmarker_lite.task', 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'],
-  full: ['https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'],
-};
-async function makeLandmarker(kind) {
-  const local = location.protocol.startsWith('http'), urls = MODEL_URL[kind];
-  const path = kind === 'lite' && local ? urls[0] : urls[urls.length - 1];
+const PERF = { poseMs: 0, camFps: 0, camN: 0, camT: 0, renderFps: 0, rN: 0, rT: 0, frames: 0, where: '-' };
+
+function startWorker(kind) {
+  return new Promise((res, rej) => {
+    let w;
+    try { w = new Worker('pose-worker.js'); } catch (e) { rej(e); return; }
+    const to = setTimeout(() => rej(new Error('worker 逾時')), 30000);
+    w.onmessage = ({ data: m }) => {
+      if (m.type === 'ready') { clearTimeout(to); workerReady = true; model = m.model; PERF.where = 'worker/' + m.delegate; PERF.frames = 0; PERF.poseMs = 0; res(w); }
+      else if (m.type === 'result') onResult(m.lm, m.ms);
+      else if (m.type === 'error') { console.warn('骨架 worker：', m.message); if (m.during !== 'frame') { clearTimeout(to); rej(new Error(m.message)); } else busy = false; }
+    };
+    w.onerror = e => { clearTimeout(to); rej(e); };
+    w.postMessage({ type: 'init', model: kind, base: new URL('./', location.href).href });
+  });
+}
+async function startMainThread() { // 備案：主執行緒輕量版
+  const local = location.protocol.startsWith('http');
+  const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+  const vision = await import(local ? './lib/vision_bundle.mjs' : CDN + '/vision_bundle.mjs');
+  const fs = await vision.FilesetResolver.forVisionTasks(local ? new URL('./lib/wasm', location.href).href : CDN + '/wasm');
+  const path = local ? './lib/pose_landmarker_lite.task' : 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
   for (const delegate of ['GPU', 'CPU']) {
-    try {
-      return await vision.PoseLandmarker.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: path, delegate }, runningMode: 'VIDEO', numPoses: 1,
-        minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
-    } catch (e) { console.warn('骨架模型 ' + delegate + ' 載入失敗', e); }
+    try { mainPose = await vision.PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: path, delegate }, runningMode: 'VIDEO', numPoses: 1 }); model = 'lite'; PERF.where = 'main/' + delegate; return; }
+    catch (e) { console.warn(e); }
   }
   throw new Error('骨架模型載入失敗');
 }
 async function initCam() {
-  const local = location.protocol.startsWith('http');
-  const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-  vision = await import(local ? './lib/vision_bundle.mjs' : CDN + '/vision_bundle.mjs');
-  fileset = await vision.FilesetResolver.forVisionTasks(local ? new URL('./lib/wasm', location.href).href : CDN + '/wasm');
-  pose = await makeLandmarker('lite');
-  video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } });
+  const camP = navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } });
+  try {
+    if (!location.protocol.startsWith('http')) throw new Error('file:// 不能用 worker');
+    worker = await startWorker('full');
+  } catch (e) { console.warn('改用主執行緒辨識：', e.message || e); worker = null; await startMainThread(); }
+  video.srcObject = await camP;
   await video.play(); useCam = true; camCv.classList.remove('hidden');
-  if (video.requestVideoFrameCallback) { const loop = () => { runPose(); video.requestVideoFrameCallback(loop); }; video.requestVideoFrameCallback(loop); }
-  else setInterval(runPose, 15);
+  if (video.requestVideoFrameCallback) { const loop = () => { onCamFrame(); video.requestVideoFrameCallback(loop); }; video.requestVideoFrameCallback(loop); }
+  else setInterval(onCamFrame, 15);
 }
-async function switchModel() {
-  if (!vision) return;
-  const next = model === 'lite' ? 'full' : 'lite';
-  showToast(next === 'full' ? '載入精準模型中……' : '切換回輕量模型');
-  try { const p = await makeLandmarker(next); const old = pose; pose = p; model = next; lastVT = -1; old?.close?.(); showToast(next === 'full' ? '精準模型：較準、較吃效能' : '輕量模型：較快'); }
-  catch (e) { showToast('精準模型載入失敗（需要網路），維持輕量模型'); }
+async function switchModel(to) {
+  if (!worker) { showToast('目前只能用輕量模型'); return; }
+  const next = to || (model === 'lite' ? 'full' : 'lite');
+  showToast(next === 'full' ? '切換到精準模型……' : '切換到輕量模型……');
+  workerReady = false;
+  const ok = await new Promise(res => {
+    const h = ({ data: m }) => { if (m.type === 'ready' || (m.type === 'error' && m.during === 'model')) { worker.removeEventListener('message', h); res(m.type === 'ready'); } };
+    worker.addEventListener('message', h); worker.postMessage({ type: 'model', model: next });
+  });
+  workerReady = true; busy = false;
+  if (ok) { model = next; PERF.frames = 0; PERF.poseMs = 0; showToast(next === 'full' ? '精準模型：較準' : '輕量模型：較快'); }
+  else showToast('切換失敗，維持原本的模型');
+}
+function onCamFrame() {
+  if (!useCam || video.readyState < 2 || video.currentTime === lastVT) return;
+  lastVT = video.currentTime;
+  const ms = performance.now(), t = ms / 1000;
+  PERF.camN++; if (t - PERF.camT >= 1) { PERF.camFps = PERF.camN / (t - PERF.camT); PERF.camN = 0; PERF.camT = t; }
+  const camVisible = !camCv.classList.contains('hidden');
+  if (camVisible) { cg.save(); cg.translate(camCv.width, 0); cg.scale(-1, 1); cg.drawImage(video, 0, 0, camCv.width, camCv.height); cg.restore(); drawSkeleton(); }
+  if (busy) return; // 上一張還沒算完就略過這張（永遠處理最新的一張，不會越積越慢）
+  if (worker && workerReady) {
+    busy = true;
+    createImageBitmap(video).then(bm => worker.postMessage({ type: 'frame', bitmap: bm, ts: ms }, [bm])).catch(() => { busy = false; });
+  } else if (mainPose) {
+    busy = true;
+    let r; try { r = mainPose.detectForVideo(video, ms); } catch (e) { busy = false; return; }
+    const lm = r.landmarks && r.landmarks[0];
+    onResult(lm ? lm.map(p => [p.x, p.y, p.visibility ?? 1]) : null, performance.now() - ms);
+  }
 }
 // One Euro 濾波：慢動作時強力去抖，快動作時放鬆以免延遲
 class OneEuro {
-  constructor(minCut = 1.4, beta = 6, dCut = 1) { Object.assign(this, { minCut, beta, dCut, x: null, dx: 0, t: 0 }); }
+  constructor(minCut = 1.2, beta = 8, dCut = 1) { Object.assign(this, { minCut, beta, dCut, x: null, dx: 0, t: 0 }); }
   f(x, t) {
     if (this.x == null || t - this.t > 0.5) { this.x = x; this.dx = 0; this.t = t; return x; }
     const dt = Math.max(1e-3, t - this.t); this.t = t;
@@ -321,32 +358,33 @@ class OneEuro {
     return this.x;
   }
 }
-const LM = { nose: 0, ls: 12, rs: 11, le: 14, re: 13, lw: 16, rw: 15 }; // 鏡像：玩家左側用 MediaPipe 的右側點
+// 鏡像：玩家左側用 MediaPipe 的右側點。手的位置用「手腕＋食指根＋小指根」平均，比單看手腕穩
+const LM = { nose: [0], ls: [12], rs: [11], le: [14], re: [13], lw: [16, 18, 20], rw: [15, 17, 19] };
 const filt = Object.fromEntries(Object.keys(LM).map(k => [k, { x: new OneEuro(), y: new OneEuro() }]));
-function runPose() {
-  if (!useCam || !pose || busy || video.readyState < 2 || video.currentTime === lastVT) return;
-  lastVT = video.currentTime;
-  const ms = performance.now(), t = ms / 1000;
-  PERF.camN++; if (t - PERF.camT >= 1) { PERF.camFps = PERF.camN / (t - PERF.camT); PERF.camN = 0; PERF.camT = t; }
-  if (PERF.skip = PERF.poseMs > 30 && !PERF.skip) return; // 電腦太慢：隔一張處理一次，保持畫面順暢
-  busy = true;
-  let r; try { r = pose.detectForVideo(video, ms); } catch (e) { console.warn(e); busy = false; return; }
-  PERF.poseMs += (performance.now() - ms - PERF.poseMs) * 0.1; busy = false;
-  const lm = r.landmarks && r.landmarks[0];
-  const camVisible = !camCv.classList.contains('hidden');
-  if (camVisible) { cg.save(); cg.translate(camCv.width, 0); cg.scale(-1, 1); cg.drawImage(video, 0, 0, camCv.width, camCv.height); cg.restore(); }
-  if (!lm || lm[11].visibility < 0.5 || lm[12].visibility < 0.5) { P.ok = false; return; }
-  const cx = 1 - (lm[11].x + lm[12].x) / 2;
+function onResult(lm, ms) {
+  busy = false;
+  PERF.poseMs += (ms - PERF.poseMs) * (PERF.frames < 10 ? 0.5 : 0.08); PERF.frames++;
+  // 完整模型太慢就自動換輕量版（只在一開始判斷一次）
+  if (worker && model === 'full' && PERF.frames === 60 && PERF.poseMs > 45) switchModel('lite');
+  const t = performance.now() / 1000;
+  if (!lm || lm[11][2] < 0.5 || lm[12][2] < 0.5) { P.ok = false; return; }
+  const cx = 1 - (lm[11][0] + lm[12][0]) / 2;
   if (Math.abs(cx - 0.5) > 0.35) { P.ok = false; return; } // 太偏邊：多半是路過或排隊的人
-  for (const [k, i] of Object.entries(LM)) P[k] = { x: filt[k].x.f(1 - lm[i].x, t), y: filt[k].y.f(lm[i].y, t), v: lm[i].visibility };
+  for (const [k, ids] of Object.entries(LM)) {
+    const vis = lm[ids[0]][2];
+    // 手腕看不清楚（被擋住或出畫面）時沿用上一個位置，不讓骨架亂跳
+    if (vis < 0.3 && P[k]) { P[k] = { ...P[k], v: vis }; continue; }
+    let x = 0, y = 0; for (const i of ids) { x += lm[i][0]; y += lm[i][1]; } x /= ids.length; y /= ids.length;
+    P[k] = { x: filt[k].x.f(1 - x, t), y: filt[k].y.f(y, t), v: vis };
+  }
   P.sw = Math.max(0.05, Math.hypot(P.ls.x - P.rs.x, P.ls.y - P.rs.y));
   P.ok = easy ? (P.lw.v > 0.3 || P.rw.v > 0.3) : (P.lw.v > 0.3 && P.rw.v > 0.3); lastPoseAt = t;
-  P.fresh = true;
-  if (camVisible) {
-    cg.strokeStyle = '#63e0a8'; cg.lineWidth = 3; const S = p => [p.x * camCv.width, p.y * camCv.height];
-    for (const [a, b] of [[P.ls, P.rs], [P.ls, P.le], [P.le, P.lw], [P.rs, P.re], [P.re, P.rw]]) { cg.beginPath(); cg.moveTo(...S(a)); cg.lineTo(...S(b)); cg.stroke(); }
-    cg.fillStyle = '#ffd36b'; for (const p of [P.lw, P.rw]) { cg.beginPath(); cg.arc(...S(p), 5, 0, 7); cg.fill(); }
-  }
+}
+function drawSkeleton() {
+  if (!P.ok || performance.now() / 1000 - lastPoseAt > 0.5) return;
+  cg.strokeStyle = '#63e0a8'; cg.lineWidth = 3; const S = p => [p.x * camCv.width, p.y * camCv.height];
+  for (const [a, b] of [[P.ls, P.rs], [P.ls, P.le], [P.le, P.lw], [P.rs, P.re], [P.re, P.rw]]) { cg.beginPath(); cg.moveTo(...S(a)); cg.lineTo(...S(b)); cg.stroke(); }
+  cg.fillStyle = '#ffd36b'; for (const p of [P.lw, P.rw]) { cg.beginPath(); cg.arc(...S(p), 5, 0, 7); cg.fill(); }
 }
 let toastTimer = 0;
 function showToast(msg) {
@@ -701,7 +739,7 @@ setInterval(() => {
   updateMeter(t);
   FX.draw(dt, present);
   PERF.rN++; if (t - PERF.rT >= 1) { PERF.renderFps = PERF.rN / (t - PERF.rT); PERF.rN = 0; PERF.rT = t; }
-  if (debug) dbgEl.textContent = JSON.stringify({ model, poseMs: PERF.poseMs.toFixed(1), camFps: PERF.camFps.toFixed(0), loopFps: PERF.renderFps.toFixed(0), pageFps: (PERF.pageFps || 0).toFixed(0), lite: stage.classList.contains('lite'), cam: useCam, ok: P.ok, easy, tut: tutStage(), game: gp(), bpm: TEMPO.bpm.toFixed(0), steady: TEMPO.steady.toFixed(2), score: SC.on ? scoreTotal() : null, ...G.dbg, beats: G.beats, g }, null, 0).replace(/,"/g, ',\n"');
+  if (debug) dbgEl.textContent = JSON.stringify({ model, where: PERF.where, poseMs: PERF.poseMs.toFixed(1), camFps: PERF.camFps.toFixed(0), loopFps: PERF.renderFps.toFixed(0), pageFps: (PERF.pageFps || 0).toFixed(0), lite: stage.classList.contains('lite'), cam: useCam, ok: P.ok, easy, tut: tutStage(), game: gp(), bpm: TEMPO.bpm.toFixed(0), steady: TEMPO.steady.toFixed(2), score: SC.on ? scoreTotal() : null, ...G.dbg, beats: G.beats, g }, null, 0).replace(/,"/g, ',\n"');
 }, 16);
 
 // ------------------------------------------------------------
@@ -758,7 +796,7 @@ try { const v = localStorage.getItem('runaway-conductor:lite'); if (v === '1') a
 //  鍵盤：測試用與工作人員快捷鍵
 // ------------------------------------------------------------
 const help = document.createElement('div'); help.className = 'staff-help'; help.hidden = true;
-help.textContent = '工作人員快捷鍵\n\nH　顯示／隱藏這個說明\nG　跳過教學，直接進正式演出\nE　簡易模式（單手、小朋友也能玩）\nF　切換精準骨架模型（較準、較吃效能，需網路）\nQ　切換畫質（省效能／完整）\nEsc　重置回開場\nC　顯示／隱藏攝影機小畫面\nD　除錯資訊\n\n鍵盤測試：Enter 開始、空白鍵＝指揮（連按可控制速度）、1～5＝糾正';
+help.textContent = '工作人員快捷鍵\n\nH　顯示／隱藏這個說明\nG　跳過教學，直接進正式演出\nE　簡易模式（單手、小朋友也能玩）\nF　切換骨架模型（精準／輕量）\nQ　切換畫質（省效能／完整）\nEsc　重置回開場\nC　顯示／隱藏攝影機小畫面\nD　除錯資訊\n\n鍵盤測試：Enter 開始、空白鍵＝指揮（連按可控制速度）、1～5＝糾正';
 document.body.appendChild(help);
 const badge = document.createElement('div'); badge.className = 'mode-badge'; badge.textContent = '簡易模式'; badge.hidden = true; document.body.appendChild(badge);
 addEventListener('keydown', e => {
