@@ -701,14 +701,39 @@ setInterval(() => {
   updateMeter(t);
   FX.draw(dt, present);
   PERF.rN++; if (t - PERF.rT >= 1) { PERF.renderFps = PERF.rN / (t - PERF.rT); PERF.rN = 0; PERF.rT = t; }
-  if (debug) dbgEl.textContent = JSON.stringify({ model, poseMs: PERF.poseMs.toFixed(1), camFps: PERF.camFps.toFixed(0), loopFps: PERF.renderFps.toFixed(0), cam: useCam, ok: P.ok, easy, tut: tutStage(), game: gp(), bpm: TEMPO.bpm.toFixed(0), steady: TEMPO.steady.toFixed(2), score: SC.on ? scoreTotal() : null, ...G.dbg, beats: G.beats, g }, null, 0).replace(/,"/g, ',\n"');
+  if (debug) dbgEl.textContent = JSON.stringify({ model, poseMs: PERF.poseMs.toFixed(1), camFps: PERF.camFps.toFixed(0), loopFps: PERF.renderFps.toFixed(0), pageFps: (PERF.pageFps || 0).toFixed(0), lite: stage.classList.contains('lite'), cam: useCam, ok: P.ok, easy, tut: tutStage(), game: gp(), bpm: TEMPO.bpm.toFixed(0), steady: TEMPO.steady.toFixed(2), score: SC.on ? scoreTotal() : null, ...G.dbg, beats: G.beats, g }, null, 0).replace(/,"/g, ',\n"');
 }, 16);
+
+// ------------------------------------------------------------
+//  畫質：電腦跑不動（每秒不到 50 張）時自動切到省效能畫質；Q 鍵手動切換
+// ------------------------------------------------------------
+let liteManual = false;
+function setLite(on, manual) {
+  if (manual) liteManual = true;
+  stage.classList.toggle('lite', on);
+  try { localStorage.setItem('runaway-conductor:lite', on ? '1' : '0'); } catch { }
+  if (manual) showToast(on ? '省效能畫質' : '完整畫質');
+}
+try { const v = localStorage.getItem('runaway-conductor:lite'); if (v === '1') stage.classList.add('lite'); if (v != null) liteManual = true; } catch { }
+(function watchFps() {
+  let n = 0, t0 = 0, slow = 0;
+  const f = t => {
+    if (!t0) t0 = t; n++;
+    if (t - t0 >= 2000) {
+      const fps = n * 1000 / (t - t0); n = 0; t0 = t; PERF.pageFps = fps;
+      slow = fps < 50 && !document.hidden ? slow + 1 : 0;
+      if (slow >= 2 && !liteManual && !stage.classList.contains('lite')) { stage.classList.add('lite'); showToast('偵測到電腦較吃力，已切換省效能畫質（Q 可切回）'); }
+    }
+    requestAnimationFrame(f);
+  };
+  requestAnimationFrame(f);
+})();
 
 // ------------------------------------------------------------
 //  鍵盤：測試用與工作人員快捷鍵
 // ------------------------------------------------------------
 const help = document.createElement('div'); help.className = 'staff-help'; help.hidden = true;
-help.textContent = '工作人員快捷鍵\n\nH　顯示／隱藏這個說明\nG　跳過教學，直接進正式演出\nE　簡易模式（單手、小朋友也能玩）\nF　切換精準骨架模型（較準、較吃效能，需網路）\nEsc　重置回開場\nC　顯示／隱藏攝影機小畫面\nD　除錯資訊\n\n鍵盤測試：Enter 開始、空白鍵＝指揮（連按可控制速度）、1～5＝糾正';
+help.textContent = '工作人員快捷鍵\n\nH　顯示／隱藏這個說明\nG　跳過教學，直接進正式演出\nE　簡易模式（單手、小朋友也能玩）\nF　切換精準骨架模型（較準、較吃效能，需網路）\nQ　切換畫質（省效能／完整）\nEsc　重置回開場\nC　顯示／隱藏攝影機小畫面\nD　除錯資訊\n\n鍵盤測試：Enter 開始、空白鍵＝指揮（連按可控制速度）、1～5＝糾正';
 document.body.appendChild(help);
 const badge = document.createElement('div'); badge.className = 'mode-badge'; badge.textContent = '簡易模式'; badge.hidden = true; document.body.appendChild(badge);
 addEventListener('keydown', e => {
@@ -722,6 +747,7 @@ addEventListener('keydown', e => {
   if (k === 'e') { easy = !easy; badge.hidden = !easy; }
   if (k === 'g') window.skipToGame?.();
   if (k === 'f') switchModel();
+  if (k === 'q') setLite(!stage.classList.contains('lite'), true);
 });
 addEventListener('keyup', e => { if (e.code === 'Space') spaceHeld = false; });
 addEventListener('blur', () => { spaceHeld = false; });
