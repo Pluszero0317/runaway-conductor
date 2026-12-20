@@ -17,7 +17,7 @@ Write-Host ""
 $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe", "$env:LocalAppData\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($NoBrowser) { } elseif ($chrome) { Start-Process $chrome "--app=$url --start-fullscreen --autoplay-policy=no-user-gesture-required" } else { Start-Process $url }
 
-$types = @{ ".html"="text/html; charset=utf-8"; ".js"="text/javascript"; ".mjs"="text/javascript"; ".wasm"="application/wasm"; ".task"="application/octet-stream"; ".css"="text/css"; ".png"="image/png"; ".webp"="image/webp"; ".jpg"="image/jpeg"; ".json"="application/json" }
+$types = @{ ".html"="text/html; charset=utf-8"; ".js"="text/javascript"; ".mjs"="text/javascript"; ".wasm"="application/wasm"; ".task"="application/octet-stream"; ".css"="text/css"; ".png"="image/png"; ".svg"="image/svg+xml"; ".webp"="image/webp"; ".jpg"="image/jpeg"; ".json"="application/json" }
 while ($listener.IsListening) {
   $ctx = $listener.GetContext()
   $path = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath)

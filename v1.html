@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>失控的指揮家 — 原型</title>
+<style>
+  html,body{margin:0;height:100%;background:#0e0f14;overflow:hidden;font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;color:#f2efe6}
+  canvas#stage{display:block;width:100vw;height:100vh;position:fixed;inset:0;z-index:1}
+
+  /* ===== 背景：像素交響舞台（組員提供）===== */
+  #bg{position:fixed;inset:0;z-index:0;display:grid;place-items:center;background:#05060d;font-family:monospace;transition:filter .3s}
+  #bg *{box-sizing:border-box}
+  #bg .bgstage{position:relative;width:min(100vw,177.7778vh);height:min(100vh,56.25vw);aspect-ratio:16/9;overflow:hidden;isolation:isolate;
+    background:radial-gradient(ellipse at 50% 42%, rgba(153,125,67,.38), transparent 52%),linear-gradient(#171522 0%, #242234 52%, #11111b 100%);image-rendering:pixelated}
+  #bg .grain{position:absolute;inset:0;opacity:.11;pointer-events:none;z-index:20;background-image:radial-gradient(#d9d6c9 0.55px,transparent .7px);background-size:5px 5px;mix-blend-mode:screen}
+  #bg .back-wall{position:absolute;inset:0 0 24%;background:repeating-linear-gradient(90deg, transparent 0 9.5%, rgba(192,157,91,.10) 9.7% 10%, transparent 10.2% 19.5%),linear-gradient(180deg,#101322,#171a2a 75%,#111321)}
+  #bg .arch{position:absolute;left:19%;right:19%;top:7%;height:67%;border:8px solid rgba(145,119,76,.42);border-bottom:0;border-radius:50% 50% 0 0/35% 35% 0 0;box-shadow:inset 0 0 0 7px rgba(7,8,15,.6),0 0 22px rgba(199,160,91,.12)}
+  #bg .curtain{position:absolute;top:0;height:78%;width:23%;z-index:3;background:repeating-linear-gradient(90deg,#4b1427 0 5%,#681d35 5% 11%,#351020 11% 16%);box-shadow:inset -18px 0 25px #170914, inset 12px 0 15px rgba(222,132,115,.12)}
+  #bg .curtain.left{left:-2%;clip-path:polygon(0 0,100% 0,92% 100%,0 94%)}
+  #bg .curtain.right{right:-2%;transform:scaleX(-1);clip-path:polygon(0 0,100% 0,92% 100%,0 94%)}
+  #bg .valance{position:absolute;z-index:4;top:-2%;left:0;width:100%;height:12%;background:repeating-linear-gradient(90deg,#4a1426 0 4%,#76223b 4% 8%,#35101f 8% 12%);
+    clip-path:polygon(0 0,100% 0,100% 45%,94% 100%,88% 45%,82% 100%,76% 45%,70% 100%,64% 45%,58% 100%,52% 45%,46% 100%,40% 45%,34% 100%,28% 45%,22% 100%,16% 45%,10% 100%,4% 45%,0 100%)}
+  #bg .light-beam{position:absolute;z-index:2;top:7%;left:50%;width:62%;height:82%;transform:translateX(-50%);transform-origin:50% 0;background:linear-gradient(180deg,rgba(255,224,143,.48),rgba(245,205,119,.22) 52%,transparent);clip-path:polygon(47% 0,53% 0,100% 100%,0 100%);filter:blur(3px);animation:beam 8s ease-in-out infinite alternate}
+  #bg .spot{position:absolute;z-index:2;left:50%;bottom:13%;width:52%;height:33%;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse,rgba(255,225,157,.30),rgba(226,190,117,.13) 46%,transparent 74%);animation:spot 5s ease-in-out infinite alternate}
+  #bg .stage-floor{position:absolute;z-index:1;left:0;right:0;bottom:0;height:29%;background:linear-gradient(180deg,#292432,#12121b 76%);border-top:3px solid rgba(180,148,91,.36)}
+  #bg .floor-lines{position:absolute;inset:0;opacity:.25;background:repeating-linear-gradient(90deg,transparent 0 9.9%,rgba(151,141,133,.28) 10% 10.15%),repeating-linear-gradient(0deg,transparent 0 29%,rgba(151,141,133,.18) 29.3% 29.6%)}
+  #bg .platform{position:absolute;z-index:5;left:50%;bottom:13%;width:27%;height:8%;transform:translateX(-50%);background:linear-gradient(#393849,#171723);clip-path:polygon(8% 0,92% 0,100% 100%,0 100%);border-top:2px solid #88724e}
+  #bg .music-stand{position:absolute;z-index:7;left:50%;bottom:20%;width:5%;height:18%;transform:translateX(-50%)}
+  #bg .stand-top{position:absolute;top:0;left:0;width:100%;height:43%;background:#151722;border:2px solid #a58b5d;clip-path:polygon(8% 0,100% 0,92% 100%,0 100%)}
+  #bg .stand-pole{position:absolute;left:48%;top:42%;width:4%;height:58%;background:#8d7954}
+  #bg .conductor{position:absolute;z-index:8;left:50%;bottom:21%;width:5%;height:14%;transform:translateX(-50%);animation:conduct 2.8s ease-in-out infinite}
+  #bg .head{position:absolute;top:0;left:34%;width:32%;height:27%;background:#d8c4a0;box-shadow:inset -4px 0 #8e7d72}
+  #bg .body{position:absolute;top:25%;left:15%;width:70%;height:57%;background:#171925;clip-path:polygon(24% 0,76% 0,100% 100%,0 100%);border-bottom:3px solid #b49a68}
+  #bg .arm{position:absolute;top:35%;width:43%;height:7%;background:#d8c4a0;transform-origin:100% 50%}
+  #bg .arm.l{left:-17%;transform:rotate(26deg);animation:armL 1.4s ease-in-out infinite alternate}
+  #bg .arm.r{right:-17%;transform-origin:0 50%;transform:rotate(-34deg);animation:armR 1.2s ease-in-out infinite alternate}
+  #bg .baton{position:absolute;right:-46%;top:12%;width:48%;height:3px;background:#e4d6b2;transform:rotate(-34deg);transform-origin:left}
+  #bg .dust{position:absolute;z-index:9;inset:0;pointer-events:none}
+  #bg .dust i{position:absolute;width:3px;height:3px;background:#e8d7a8;opacity:0;box-shadow:0 0 7px 2px rgba(255,218,143,.55);animation:float var(--t) linear infinite}
+  #bg .notes{position:absolute;z-index:8;inset:0;pointer-events:none}
+  #bg .notes span{position:absolute;color:rgba(218,203,160,.55);font-size:clamp(14px,2vw,27px);animation:note 9s linear infinite}
+  #bg .title{position:absolute;z-index:10;top:12%;left:50%;transform:translateX(-50%);color:rgba(226,213,177,.68);letter-spacing:.38em;font-size:clamp(10px,1.15vw,16px);text-shadow:0 0 12px rgba(216,190,133,.24);white-space:nowrap}
+  #bg .edge{position:absolute;z-index:19;inset:0;box-shadow:inset 0 0 65px 22px rgba(3,4,10,.72);pointer-events:none}
+  @keyframes beam{from{transform:translateX(-50%) rotate(-2deg);opacity:.72}to{transform:translateX(-50%) rotate(2deg);opacity:1}}
+  @keyframes spot{from{opacity:.55;transform:translateX(-50%) scale(.94)}to{opacity:1;transform:translateX(-50%) scale(1.06)}}
+  @keyframes conduct{0%,100%{transform:translateX(-50%) rotate(-2deg)}50%{transform:translateX(-50%) rotate(3deg)}}
+  @keyframes armL{from{transform:rotate(15deg)}to{transform:rotate(48deg)}}
+  @keyframes armR{from{transform:rotate(-48deg)}to{transform:rotate(-15deg)}}
+  @keyframes float{0%{transform:translate(0,0);opacity:0}15%{opacity:.55}85%{opacity:.3}100%{transform:translate(var(--dx),-90px);opacity:0}}
+  @keyframes note{0%{transform:translateY(35px);opacity:0}15%{opacity:.5}85%{opacity:.35}100%{transform:translateY(-180px);opacity:0}}
+  @media (prefers-reduced-motion: reduce){#bg *,#bg *::before,#bg *::after{animation:none!important}}
+  video{display:none}
+  #cam{position:fixed;right:16px;bottom:16px;width:240px;height:180px;border-radius:10px;border:1px solid #ffffff30;background:#000}
+  #help{position:fixed;left:16px;bottom:12px;font-size:12px;opacity:.55;line-height:1.6}
+  #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0e0f14ee;z-index:5}
+  #start button{font:inherit;font-size:18px;padding:12px 28px;border-radius:999px;border:0;background:#f2efe6;color:#0e0f14;cursor:pointer}
+  #start .alt{background:transparent;color:#f2efe6;border:1px solid #f2efe680;font-size:14px}
+  #start p{opacity:.7;margin:0}
+</style>
+</head>
+<body>
+<!-- 背景：像素交響舞台（組員提供） -->
+<div id="bg"><div class="bgstage" aria-label="像素風交響樂舞台循環背景">
+  <div class="back-wall"></div><div class="arch"></div>
+  <div class="light-beam"></div><div class="spot"></div>
+  <div class="curtain left"></div><div class="curtain right"></div><div class="valance"></div>
+  <div class="title">THE LAST SYMPHONY</div>
+  <div class="stage-floor"><div class="floor-lines"></div></div>
+  <!-- 組員 CSS 已定義、但原檔沒放進畫面的：指揮台、譜架、像素小指揮家 -->
+  <div class="platform"></div>
+  <div class="music-stand"><div class="stand-top"></div><div class="stand-pole"></div></div>
+  <div class="conductor"><div class="head"></div><div class="body"></div><div class="arm l"></div><div class="arm r"><div class="baton"></div></div></div>
+  <div class="notes">
+    <span style="left:27%;top:60%;animation-delay:-3s">♪</span>
+    <span style="left:72%;top:68%;animation-delay:-6s">♫</span>
+    <span style="left:36%;top:76%;animation-delay:-1s">♬</span>
+    <span style="left:64%;top:54%;animation-delay:-5s">♪</span>
+  </div>
+  <div class="dust" id="dust"></div><div class="grain"></div><div class="edge"></div>
+</div></div>
+<script>
+  // 背景粒子（組員原本的程式）
+  (()=>{ const dust=document.getElementById('dust');
+  for(let i=0;i<34;i++){ const p=document.createElement('i'); const x=(i*37+13)%100, y=(i*53+17)%100;
+    p.style.left=x+'%'; p.style.top=y+'%'; p.style.setProperty('--t',(7+(i%9)*1.15)+'s');
+    p.style.setProperty('--dx',(((i*19)%80)-40)+'px'); p.style.animationDelay=(-((i*1.73)%14))+'s'; dust.appendChild(p); } })();
+</script>
+<canvas id="stage"></canvas>
+<canvas id="cam" width="320" height="240"></canvas>
+<video id="video" playsinline muted></video>
+<div id="help">鍵盤測試：按住 空白鍵＝基本指揮　1 壓低　2 上下揮　3 舉手　4 頭頂交叉　5 水平張開　Enter＝開始　D＝除錯資訊</div>
+<div id="start">
+  <h1 style="margin:0;font-weight:700;letter-spacing:.1em">失控的指揮家</h1>
+  <p>需要攝影機與喇叭。站到能拍到上半身的位置。</p>
+  <button id="btnCam">開啟攝影機開始</button>
+  <button id="btnKey" class="alt">不開攝影機，用鍵盤測試</button>
+</div>
+
+<script type="module">
+// ============================================================
+//  設定
+// ============================================================
+const CFG = {
+  BPM: 108,
+  PLAY_SECONDS: 75,          // 正式演奏長度
+  BUFFER_SEC: 3,             // 失控後前 3 秒不扣分
+  CONDUCT_FADE_SEC: 2,       // 停止指揮 2 秒後樂團變弱
+  CONDUCT_PENALTY_SEC: 3,    // 停止指揮 3 秒後開始扣分（企劃表格版本）
+  COOLDOWN_SEC: 5,           // 恢復後冷卻
+  NO_NEW_EVENT_LAST_SEC: 8,  // 結尾前不觸發新事件
+  LATE_PHASE_AT: 0.45,       // 演奏進度超過此比例 → 最多兩隻同時失控
+  TUTORIAL_BEATS: 4,
+  LOST_RESET_SEC: 12,        // 無人多久重置
+};
+
+const CHARS = [
+  { key:'boom',  name:'暴衝精靈',   part:'鼓',     color:'#ff6b57', gesture:'雙手一起往下壓',        icon:'down',  hold:0 },
+  { key:'slow',  name:'慢半拍精靈', part:'低音',   color:'#5aa9ff', gesture:'雙手快速上下揮 3 次',  icon:'shake', hold:0 },
+  { key:'sleep', name:'瞌睡精靈',   part:'木琴',   color:'#ffd35a', gesture:'雙手舉高過頭',          icon:'up',    hold:0.5 },
+  { key:'show',  name:'愛現精靈',   part:'合成器', color:'#c78bff', gesture:'雙手在頭頂交叉 3 秒',  icon:'cross', hold:3 },
+  { key:'off',   name:'走音精靈',   part:'人聲',   color:'#63e0a8', gesture:'雙手水平張開 3 秒',    icon:'tpose', hold:3 },
+];
+
+// ============================================================
+//  畫面
+// ============================================================
+const cv = document.getElementById('stage');
+const bgEl = document.getElementById('bg'), bgStageEl = bgEl.querySelector('.bgstage');
+const g = cv.getContext('2d');
+const camCv = document.getElementById('cam');
+const cg = camCv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;g.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+
+// ============================================================
+//  聲音（Web Audio 即時合成，五條聲部）
+// ============================================================
+let AC, master, bus=[], noiseBuf;
+function initAudio(){
+  AC = new (window.AudioContext||window.webkitAudioContext)();
+  master = AC.createGain(); master.gain.value = 0.8;
+  const comp = AC.createDynamicsCompressor(); master.connect(comp); comp.connect(AC.destination);
+  for(let i=0;i<5;i++){ const b=AC.createGain(); b.gain.value=1; b.connect(master); bus.push(b); }
+  noiseBuf = AC.createBuffer(1, AC.sampleRate*0.5, AC.sampleRate);
+  const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+}
+const mtof = m => 440*Math.pow(2,(m-69)/12);
+function env(node,t,a,peak,dec){node.gain.setValueAtTime(0.0001,t);node.gain.exponentialRampToValueAtTime(peak,t+a);node.gain.exponentialRampToValueAtTime(0.0001,t+a+dec)}
+function tone(type,freq,t,dur,vol,dest,detuneCents=0){
+  const o=AC.createOscillator(), e=AC.createGain(); o.type=type; o.frequency.value=freq; o.detune.value=detuneCents;
+  o.connect(e); e.connect(dest); env(e,t,0.005,vol,dur); o.start(t); o.stop(t+dur+0.05); return o;
+}
+function kick(t,vol,dest){const o=AC.createOscillator(),e=AC.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(40,t+0.12);o.connect(e);e.connect(dest);env(e,t,0.002,vol,0.25);o.start(t);o.stop(t+0.3)}
+function noiseHit(t,vol,dest,hp,dur){const s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=hp;const e=AC.createGain();s.connect(f);f.connect(e);e.connect(dest);env(e,t,0.002,vol,dur);s.start(t);s.stop(t+dur+0.05)}
+
+// 4 小節循環，C 大調 I–vi–IV–V
+const CHORDS=[[60,64,67],[57,60,64],[53,57,60],[55,59,62]];
+const BASS=[36,33,29,31];
+const MEL=[72,74,76,79, 76,74,72,74, 69,72,74,76, 74,72,71,67]; // 每小節 4 個四分音符
+const VOX=[67,64,65,62];
+
+let nextStep=0, stepIdx=0, playingMusic=false;
+const STEP = () => 60/CFG.BPM/2; // 八分音符
+function scheduler(){
+  if(!playingMusic) return;
+  while(nextStep < AC.currentTime + 0.12){ playStep(stepIdx, nextStep); nextStep += STEP(); stepIdx++; }
+}
+function playStep(s,t){
+  const bar = Math.floor(s/8)%4, pos = s%8, en = game.energy; // en: 0~1 指揮活躍度
+  const st = CHARS.map(c=>c.state);
+  // 1 鼓
+  { const loud = st[0].wild ? 3.2 : 1; const v = 0.6*loud*en;
+    if(pos===0||pos===4) kick(t, Math.min(1,v), bus[0]);
+    if(pos===2||pos===6) noiseHit(t, 0.25*loud*en, bus[0], 1500, 0.12);
+    noiseHit(t, 0.05*loud*en, bus[0], 7000, 0.03);
+    if(st[0].wild && pos%2===1) kick(t, 0.7, bus[0]); }
+  // 2 低音（失控＝越拖越慢）
+  if(pos%2===0){ const lag = st[1].wild ? Math.min(0.35, st[1].wildFor*0.05) : 0;
+    tone('triangle', mtof(BASS[bar]), t+lag, 0.35, 0.5*en, bus[1]); }
+  // 3 木琴（失控＝睡著，聲部消失）
+  if(pos%2===0 && !st[2].wild){ const n=MEL[bar*4+pos/2]; tone('sine', mtof(n), t, 0.4, 0.28*en, bus[2]); tone('sine', mtof(n+12), t, 0.15, 0.08*en, bus[2]); }
+  if(st[2].wild && pos===0 && bar%2===0) { const o=AC.createOscillator(),e=AC.createGain();o.type='sawtooth';o.frequency.setValueAtTime(80,t);o.frequency.linearRampToValueAtTime(60,t+0.9);const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=400;o.connect(f);f.connect(e);e.connect(bus[2]);env(e,t,0.3,0.12,0.8);o.start(t);o.stop(t+1.3); }
+  // 4 合成器（失控＝擅自獨奏）
+  if(st[3].wild){ const sc=[72,74,76,79,81,84,86,88]; for(let k=0;k<2;k++) tone('square', mtof(sc[(Math.random()*sc.length)|0]), t+k*STEP()/2, 0.12, 0.13, bus[3]); }
+  else if(pos===0||pos===3||pos===6){ CHORDS[bar].forEach(n=>tone('sawtooth', mtof(n), t, 0.3, 0.05*en, bus[3])); }
+  // 5 人聲擬音（失控＝走音）
+  if(pos===0||pos===4){ const det = st[4].wild ? (st[4].detune) : 0;
+    const o=AC.createOscillator(),f=AC.createBiquadFilter(),e=AC.createGain(); o.type='sawtooth'; o.frequency.value=mtof(VOX[bar]); o.detune.value=det;
+    if(st[4].wild){const l=AC.createOscillator(),lg=AC.createGain();l.frequency.value=7;lg.gain.value=60;l.connect(lg);lg.connect(o.detune);l.start(t);l.stop(t+0.9)}
+    f.type='bandpass'; f.frequency.value=900; f.Q.value=3; o.connect(f); f.connect(e); e.connect(bus[4]); env(e,t,0.05,0.25*en,0.6); o.start(t); o.stop(t+0.8); }
+  if(pos%2===0) game.beatPulse(t);
+}
+function sfx(kind){ if(!AC) return; const t=AC.currentTime;
+  if(kind==='fix'){ [72,76,79].forEach((n,i)=>tone('sine',mtof(n),t+i*0.06,0.25,0.2,master)); }
+  if(kind==='bad'){ tone('square',mtof(46),t,0.2,0.12,master); tone('square',mtof(47),t,0.2,0.12,master); }
+  if(kind==='end'){ [60,64,67,72].forEach(n=>tone('triangle',mtof(n),t,1.6,0.18,master)); }
+}
+
+// ============================================================
+//  骨架追蹤（MediaPipe Pose）
+// ============================================================
+let pose=null, video=document.getElementById('video'), useCam=false, lastPoseAt=0;
+const P = { ok:false, lw:null, rw:null, le:null, re:null, ls:null, rs:null, nose:null, sw:1 };
+async function initCam(){
+  // 用啟動檔開（http://）→ 讀本機 lib 資料夾，可離線；直接雙擊 html（file://）→ 改從網路 CDN 載入
+  const local = location.protocol.startsWith('http');
+  const CDN='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+  const vision = await import(local ? './lib/vision_bundle.mjs' : CDN+'/vision_bundle.mjs');
+  const fs = await vision.FilesetResolver.forVisionTasks(local ? new URL('./lib/wasm', location.href).href : CDN+'/wasm');
+  const model = local ? './lib/pose_landmarker_lite.task' : 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+  pose = await vision.PoseLandmarker.createFromOptions(fs,{
+    baseOptions:{ modelAssetPath:model, delegate:'GPU' },
+    runningMode:'VIDEO', numPoses:1 });
+  const stream = await navigator.mediaDevices.getUserMedia({video:{width:640,height:480}});
+  video.srcObject = stream; await video.play(); useCam = true;
+}
+let lastVT=-1;
+function readPose(now){
+  if(!useCam||!pose||video.readyState<2) return;
+  if(video.currentTime===lastVT) return; lastVT=video.currentTime;
+  const r = pose.detectForVideo(video, now);
+  const lm = r.landmarks && r.landmarks[0];
+  // 畫攝影機小窗
+  cg.save(); cg.translate(camCv.width,0); cg.scale(-1,1); cg.drawImage(video,0,0,camCv.width,camCv.height); cg.restore();
+  if(!lm || lm[11].visibility<0.5 || lm[12].visibility<0.5){ P.ok=false; return; }
+  // 鏡像：x 取 1-x，讓畫面左右與玩家一致
+  const pt = i => ({x:1-lm[i].x, y:lm[i].y, v:lm[i].visibility});
+  P.nose=pt(0); P.ls=pt(12); P.rs=pt(11); P.le=pt(14); P.re=pt(13); P.lw=pt(16); P.rw=pt(15); // 鏡像後玩家左手在畫面左
+  P.sw = Math.max(0.05, Math.hypot(P.ls.x-P.rs.x, P.ls.y-P.rs.y));
+  P.ok = P.lw.v>0.3 && P.rw.v>0.3; lastPoseAt=now;
+  // 骨架
+  cg.strokeStyle='#63e0a8'; cg.lineWidth=3; const S=(p)=>[p.x*camCv.width,p.y*camCv.height];
+  [[P.ls,P.rs],[P.ls,P.le],[P.le,P.lw],[P.rs,P.re],[P.re,P.rw]].forEach(([a,b])=>{cg.beginPath();cg.moveTo(...S(a));cg.lineTo(...S(b));cg.stroke()});
+}
+
+// ============================================================
+//  手勢判定（全部以「肩寬」為單位，抵消身高與距離）
+// ============================================================
+const keys = new Set();
+addEventListener('keydown',e=>{ keys.add(e.key); if(e.key==='Enter') game.forceStart(); if(e.key==='d'||e.key==='D') debug=!debug; if(e.key===' ') e.preventDefault(); });
+addEventListener('keyup',e=>keys.delete(e.key));
+let debug=false;
+
+const hist=[]; // {t, spread, ay, lx, rx, ly, ry}
+const G = { beats:0, lastBeat:-99, dir:0, extreme:0, holdStart:{} , dbg:{} };
+function body(){ // 相對肩膀中心、以肩寬為單位；y 向下為正
+  const cx=(P.ls.x+P.rs.x)/2, cy=(P.ls.y+P.rs.y)/2, s=P.sw;
+  const f=p=>({x:(p.x-cx)/s, y:(p.y-cy)/s});
+  return { L:f(P.lw), R:f(P.rw), LE:f(P.le), RE:f(P.re), N:f(P.nose) };
+}
+function updateGestures(t){
+  const out={ conducting:false, down:false, shake:false, up:false, cross:false, tpose:false };
+  if(!useCam){ // 鍵盤模擬
+    if(keys.has(' ') && t-G.lastBeat>0.28){ G.lastBeat=t; G.beats++; }
+    out.down=keys.has('1'); out.shake=keys.has('2'); out.up=keys.has('3'); out.cross=keys.has('4'); out.tpose=keys.has('5');
+    return out;
+  }
+  if(!P.ok) return out;
+  const b=body(); const spread=Math.abs(b.L.x-b.R.x), ay=(b.L.y+b.R.y)/2;
+  hist.push({t,spread,ay,b}); while(hist.length && t-hist[0].t>2.2) hist.shift();
+
+  // 基本指揮：雙手水平距離「開→合→開」的轉折，且雙手在胸前範圍
+  const inZone = ay>-1.6 && ay<2.2;
+  if(inZone){
+    if(G.dir>=0){ if(spread>G.extreme) G.extreme=spread; else if(G.extreme-spread>0.45){ G.dir=-1; G.extreme=spread; beat(t);} }
+    else { if(spread<G.extreme) G.extreme=spread; else if(spread-G.extreme>0.45){ G.dir=1; G.extreme=spread; beat(t);} }
+  }
+  // 壓低：雙手高度相近，0.6 秒內一起往下超過 0.9 肩寬
+  const w06=hist.filter(h=>t-h.t<0.6);
+  if(w06.length>3){ const minY=Math.min(...w06.map(h=>h.ay)); out.down = (ay-minY>0.9) && Math.abs(b.L.y-b.R.y)<0.6; }
+  // 上下快速揮：2 秒內垂直方向轉折 ≥ 6 次（約 3 個來回）
+  { let rev=0,d=0,ext=hist[0]?.ay??0; for(const h of hist){ if(d>=0){ if(h.ay>ext) ext=h.ay; else if(ext-h.ay>0.35){d=-1;ext=h.ay;rev++;} } else { if(h.ay<ext) ext=h.ay; else if(h.ay-ext>0.35){d=1;ext=h.ay;rev++;} } }
+    out.shake = rev>=6; G.dbg.rev=rev; }
+  // 舉手過頭：兩手腕都高於鼻子
+  out.up = b.L.y < b.N.y-0.2 && b.R.y < b.N.y-0.2;
+  // 頭頂交叉：兩手腕高於鼻子、左右交錯（左手跑到右邊）
+  out.cross = b.L.y < b.N.y && b.R.y < b.N.y && (b.L.x - b.R.x) > 0.05 && Math.abs(b.L.x)<1.2;
+  // 水平張開：雙手距離 > 2.6 肩寬，且手腕約在肩膀高度
+  out.tpose = spread>2.6 && Math.abs(b.L.y)<0.6 && Math.abs(b.R.y)<0.6;
+  out.conducting = false;
+  G.dbg = {...G.dbg, spread:spread.toFixed(2), ay:ay.toFixed(2)};
+  return out;
+}
+function beat(t){ G.beats++; G.lastBeat=t; }
+
+// ============================================================
+//  遊戲狀態機
+// ============================================================
+CHARS.forEach((c,i)=>{ c.state={ wild:false, wildAt:0, wildFor:0, detune:0, hold:0, fixedAt:-99, x:0,y:0, vx:0, home:0, pulse:0 }; c.i=i; });
+
+const game = {
+  phase:'idle', t0:0, now:0, score:100, energy:1, presentFor:0, lostFor:0, tutorialBeats0:0,
+  playStart:0, lastFixAt:-99, nextEventAt:0, msg:'', msgAt:0, wildTotal:[0,0,0,0,0], fixes:0, conductBreak:0, pulses:[],
+  beatPulse(t){ this.pulses.push(t) },
+  forceStart(){ if(this.phase==='idle'||this.phase==='enter') this.go('tutorial'); else if(this.phase==='tutorial') this.go('play'); else if(this.phase==='result') this.go('idle'); },
+  go(p){ this.phase=p; this.t0=this.now;
+    if(p==='tutorial'){ this.tutorialBeats0=G.beats; startMusic(); }
+    if(p==='play'){ this.score=100; this.playStart=this.now; this.nextEventAt=this.now+5; this.wildTotal=[0,0,0,0,0]; this.fixes=0; this.conductBreak=0; CHARS.forEach(c=>{c.state.wild=false}); }
+    if(p==='finale'){ CHARS.forEach(c=>c.state.wild=false); }
+    if(p==='result'){ stopMusic(); sfx('end'); }
+    if(p==='idle'){ stopMusic(); CHARS.forEach(c=>c.state.wild=false); }
+  },
+  say(m){ this.msg=m; this.msgAt=this.now; }
+};
+function startMusic(){ if(playingMusic) return; playingMusic=true; nextStep=AC.currentTime+0.05; stepIdx=0; }
+function stopMusic(){ playingMusic=false; }
+
+function wildCount(){ return CHARS.filter(c=>c.state.wild).length; }
+function triggerEvent(t){
+  const prog=(t-game.playStart)/CFG.PLAY_SECONDS;
+  const max = prog>=CFG.LATE_PHASE_AT ? 2 : 1;
+  if(wildCount()>=max) return;
+  const pool=CHARS.filter(c=>!c.state.wild);
+  const c=pool[(Math.random()*pool.length)|0];
+  Object.assign(c.state,{ wild:true, wildAt:t, wildFor:0, hold:0, detune:(Math.random()<.5?-1:1)*(150+Math.random()*250) });
+  sfx('bad'); game.say(`${c.name} 失控了！`);
+}
+
+let prevT=performance.now()/1000;
+function tick(ms){
+  const t=ms/1000, dt=Math.min(0.5,t-prevT); prevT=t; game.now=t;
+  readPose(ms);
+  if(AC) scheduler();
+  const gs=updateGestures(t);
+  const present = useCam ? (P.ok && t-lastPoseAt/1000<0.5) : true;
+  const sinceBeat = t-G.lastBeat;
+
+  // 指揮活躍度（停兩秒後開始變弱）
+  const target = sinceBeat<CFG.CONDUCT_FADE_SEC ? 1 : Math.max(0.15, 1-(sinceBeat-CFG.CONDUCT_FADE_SEC)*0.3);
+  game.energy += (target-game.energy)*Math.min(1,dt*3);
+  if(master) master.gain.value = 0.25+0.6*game.energy;
+
+  switch(game.phase){
+    case 'idle':
+      game.presentFor = present&&useCam ? game.presentFor+dt : 0;
+      if(game.presentFor>1) game.go('enter'); break;
+    case 'enter':
+      if(t-game.t0>2.2) game.go('tutorial'); break;
+    case 'tutorial':
+      if(G.beats-game.tutorialBeats0>=CFG.TUTORIAL_BEATS){ game.say('很好！演奏開始'); game.go('play'); }
+      break;
+    case 'play': {
+      if(!present){ game.lostFor+=dt; if(game.lostFor>CFG.LOST_RESET_SEC) game.go('idle'); break; } // 人不見：暫停計分
+      game.lostFor=0;
+      const el=t-game.playStart;
+      // 事件產生
+      if(el < CFG.PLAY_SECONDS-CFG.NO_NEW_EVENT_LAST_SEC && t>game.nextEventAt && t-game.lastFixAt>CFG.COOLDOWN_SEC){
+        triggerEvent(t); game.nextEventAt = t + 3 + Math.random()*4 - Math.min(2, el/30);
+      }
+      // 只處理最早失控的那隻（依序處理）
+      const wilds=CHARS.filter(c=>c.state.wild).sort((a,b)=>a.state.wildAt-b.state.wildAt);
+      const cur=wilds[0];
+      for(const c of wilds){ const s=c.state; s.wildFor+=dt; if(s.wildFor>CFG.BUFFER_SEC){ game.score-=dt; game.wildTotal[c.i]+=dt; } }
+      if(cur){
+        const ok = {boom:gs.down, slow:gs.shake, sleep:gs.up, show:gs.cross, off:gs.tpose}[cur.key];
+        if(cur.hold===0){ if(ok) fix(cur,t); }
+        else { cur.state.hold = ok ? cur.state.hold+dt : Math.max(0,cur.state.hold-dt*2); if(cur.state.hold>=cur.hold) fix(cur,t); }
+      }
+      // 基本指揮中斷（有角色失控時暫停判定，讓玩家能做特殊手勢）
+      if(!wilds.length && t-game.lastFixAt>CFG.BUFFER_SEC && sinceBeat>CFG.CONDUCT_PENALTY_SEC){ game.score-=dt; game.conductBreak+=dt; }
+      game.score=Math.max(0,game.score);
+      if(el>=CFG.PLAY_SECONDS) game.go('finale');
+      break; }
+    case 'finale':
+      if(t-game.t0>4) game.go('result'); break;
+    case 'result':
+      if(t-game.t0>14) game.go('idle'); break;
+  }
+  draw(t,dt,gs,sinceBeat);
+}
+function fix(c,t){ c.state.wild=false; c.state.hold=0; c.state.fixedAt=t; game.lastFixAt=t; game.fixes++; sfx('fix'); game.say(`${c.name} 回來了！繼續指揮`); }
+
+// ============================================================
+//  繪圖：小精靈（無嘴、實心眼、方塊腮紅）
+// ============================================================
+function draw(t,dt,gs,sinceBeat){
+  g.clearRect(0,0,W,H); // 透明，讓後面的像素舞台露出來
+  // 舞台亮度跟著指揮活躍度：停止指揮時舞台變暗
+  const bgF = `brightness(${(0.55+0.45*game.energy).toFixed(2)})`; if(bgEl.style.filter!==bgF) bgEl.style.filter=bgF;
+  // 節拍脈衝
+  let pulse=0; game.pulses=game.pulses.filter(p=>AC&&AC.currentTime-p<0.4); for(const p of game.pulses){ const k=AC.currentTime-p; if(k>=0) pulse=Math.max(pulse,1-k/0.25); }
+
+  // 五隻精靈排成半圓，圍著背景中央的像素小指揮家（中間空出來）
+  const N=CHARS.length, SR=bgStageEl.getBoundingClientRect();
+  const cx=SR.left+SR.width*0.5, floorY=SR.top+SR.height*0.83, backY=SR.top+SR.height*0.545, rx=SR.width*0.34;
+  const gap=SR.width*0.17;
+  CHARS.forEach((c,i)=>{
+    const s=c.state; const a=Math.PI*(1-i/(N-1)), dep=Math.sin(a); // dep：越後排越接近 1
+    s.home = cx+Math.cos(a)*rx;
+    const feetY = floorY-dep*(floorY-backY);
+    const R = Math.min(72, SR.width*0.048)*(1-0.22*dep); // 後排稍微小一點，有遠近感
+    const baseY = feetY-R*0.95;
+    if(game.phase==='idle'){ // 自由活動
+      s.vx += (Math.random()-.5)*40*dt; s.vx*=0.98; s.x = (s.x||s.home)+s.vx*dt*20; s.x += (s.home-s.x)*0.002; s.y=baseY;
+    } else { s.x += (s.home-s.x)*Math.min(1,dt*4); s.y=baseY; }
+    let x=s.x, y=s.y, r=R, sq=1, eyes='open', rot=0;
+    const playing = game.phase==='play'||game.phase==='tutorial'||game.phase==='finale';
+    const bob = playing ? pulse*8*game.energy : Math.sin(t*2+i)*3;
+    y -= bob;
+    if(s.wild){
+      if(c.key==='boom'){ r *= 1+Math.min(0.7,s.wildFor*0.15); }
+      if(c.key==='slow'){ y = baseY - Math.sin(t*2)*4; eyes='half'; }
+      if(c.key==='sleep'){ eyes='closed'; y=baseY+6; }
+      if(c.key==='show'){ y = baseY - 60 - Math.abs(Math.sin(t*6))*40; x = s.home + Math.sin(t*3)*gap*0.4; rot=Math.sin(t*8)*0.4; }
+      if(c.key==='off'){ sq = 1+Math.sin(t*17)*0.25; rot=Math.sin(t*11)*0.25; eyes='swirl'; }
+    }
+    if(game.phase==='enter'||game.phase==='finale'){ eyes='open'; }
+    if(ART[c.key] && ART[c.key].calm) drawArt(c,x,y,R,r,t,playing);
+    else drawSprite(x,y,r,c.color,eyes,sq,rot,t,i);
+    // 名牌
+    g.fillStyle='#f2efe699'; g.font='13px sans-serif'; g.textAlign='center'; g.fillText(`${c.part}`, s.home, feetY+18);
+    if(c.key==='sleep'&&s.wild){ g.fillStyle='#f2efe6'; g.font='bold 22px sans-serif'; g.fillText('Z z', x+r, y-r-10-Math.sin(t*2)*6); }
+    if(c.key==='slow'&&s.wild&&!ART.slow.calm){ g.fillStyle='#5aa9ff'; g.beginPath(); g.arc(x+r*0.8,y-r*0.6+((t*30)%20),5,0,7); g.fill(); }
+    if(s.wild) drawPrompt(c,x,Math.min(y,baseY)-r-70,t);
+    if(t-s.fixedAt<0.8){ g.strokeStyle=`rgba(255,255,255,${1-(t-s.fixedAt)/0.8})`; g.lineWidth=3; g.beginPath(); g.arc(x,y,r+(t-s.fixedAt)*80,0,7); g.stroke(); }
+  });
+
+  // UI
+  g.textAlign='center'; g.fillStyle='#f2efe6';
+  const top=H*0.12;
+  if(game.phase==='idle'){ big('失控的指揮家', top); small(useCam?'請走到畫面前，讓攝影機看到你的上半身':'按 Enter 開始', top+44); }
+  if(game.phase==='enter'){ big('指揮家，歡迎上台', top); small('樂團準備中……', top+44); }
+  if(game.phase==='tutorial'){ big('試奏：雙手在胸前左右「開、合、開、合」', top); small(`有效指揮 ${Math.min(CFG.TUTORIAL_BEATS,G.beats-game.tutorialBeats0)} / ${CFG.TUTORIAL_BEATS}`, top+44); drawConductHint(W/2, top+120, t); }
+  if(game.phase==='play'||game.phase==='finale'){
+    const el=game.now-game.playStart, left=Math.max(0,CFG.PLAY_SECONDS-el);
+    g.textAlign='left'; g.font='bold 40px sans-serif'; g.fillText(Math.ceil(game.score), 32, 60);
+    g.font='14px sans-serif'; g.fillStyle='#f2efe699'; g.fillText('分數', 32, 82);
+    g.textAlign='right'; g.font='bold 28px sans-serif'; g.fillStyle='#f2efe6'; g.fillText(`${Math.ceil(left)}s`, W-32, 56);
+    // 進度條
+    g.fillStyle='#ffffff20'; g.fillRect(32,H-30,W-64,4); g.fillStyle='#f2efe6'; g.fillRect(32,H-30,(W-64)*Math.min(1,el/CFG.PLAY_SECONDS),4);
+    // 指揮活躍度
+    g.textAlign='center';
+    if(game.phase==='play' && !wildCount() && sinceBeat>CFG.CONDUCT_FADE_SEC){ g.fillStyle='#ffb35a'; g.font='bold 22px sans-serif'; g.fillText('樂團慢下來了……繼續左右揮動指揮！', W/2, top+10); }
+    if(game.phase==='finale'){ big('大合奏！謝幕', top); }
+    if(game.now-game.msgAt<1.8){ g.globalAlpha=1-(game.now-game.msgAt)/1.8; g.fillStyle='#f2efe6'; g.font='bold 26px sans-serif'; g.fillText(game.msg, W/2, top+50); g.globalAlpha=1; }
+    if(useCam && !P.ok && game.phase==='play'){ g.fillStyle='#000a'; g.fillRect(0,0,W,H); g.fillStyle='#f2efe6'; big('找不到指揮家，請回到畫面中', H/2); }
+  }
+  if(game.phase==='result') drawResult();
+  if(debug){ g.textAlign='left'; g.font='12px monospace'; g.fillStyle='#63e0a8'; g.fillText(JSON.stringify({...G.dbg,beats:G.beats,gs}), 16, H-50); }
+}
+function big(s,y){ g.font='bold 30px sans-serif'; g.fillText(s,W/2,y); }
+function small(s,y){ g.font='18px sans-serif'; g.fillStyle='#f2efe6aa'; g.fillText(s,W/2,y); g.fillStyle='#f2efe6'; }
+
+// ---------- 手繪角色圖（載入時自動去背） ----------
+// 每隻角色五張：calm 待機、happy 演奏中、wild1~3 失控三階段
+const ART = { boom:{}, slow:{} };
+function loadCutout(key, name, src){
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const x = c.getContext('2d', {willReadFrequently:true}); x.drawImage(img,0,0);
+    const d = x.getImageData(0,0,c.width,c.height), p = d.data, w = c.width, h = c.height;
+    // 以四角平均色當背景色，從邊緣 flood fill 把相近顏色挖空
+    const at=(i)=>[p[i*4],p[i*4+1],p[i*4+2]];
+    const cs=[at(0),at(w-1),at((h-1)*w),at(h*w-1)];
+    const bg=[0,1,2].map(k=>cs.reduce((s,v)=>s+v[k],0)/4);
+    const dist=(i)=>Math.hypot(p[i*4]-bg[0],p[i*4+1]-bg[1],p[i*4+2]-bg[2]);
+    const seen=new Uint8Array(w*h), st=[];
+    for(let i=0;i<w;i++){ st.push(i, (h-1)*w+i); } for(let j=0;j<h;j++){ st.push(j*w, j*w+w-1); }
+    while(st.length){ const i=st.pop(); if(seen[i]) continue; seen[i]=1;
+      const clear = p[i*4+3]<16; // 原圖本來就是透明的地方：直接通過
+      const dd = clear ? 0 : dist(i); if(dd>70) continue;
+      p[i*4+3] = Math.min(p[i*4+3], dd<35 ? 0 : Math.round(255*(dd-35)/35)); // 只降不升；邊緣半透明避免白邊
+      const xx=i%w; if(xx>0) st.push(i-1); if(xx<w-1) st.push(i+1); if(i>=w) st.push(i-w); if(i<w*(h-1)) st.push(i+w); }
+    // 裁掉透明邊
+    let x0=w,y0=h,x1=0,y1=0; for(let j=0;j<h;j++) for(let i=0;i<w;i++) if(p[(j*w+i)*4+3]>20){ if(i<x0)x0=i; if(i>x1)x1=i; if(j<y0)y0=j; if(j>y1)y1=j; }
+    x.putImageData(d,0,0);
+    const o=document.createElement('canvas'); o.width=x1-x0+1; o.height=y1-y0+1; o.getContext('2d').drawImage(c,-x0,-y0);
+    ART[key][name]=o;
+  };
+  img.src = src;
+}
+// 暴衝精靈（火）
+loadCutout('boom','calm','assets/fire_calm.webp');
+loadCutout('boom','happy','assets/fire_happy.webp');
+loadCutout('boom','wild1','assets/fire_angry1.webp');
+loadCutout('boom','wild2','assets/fire_angry2.jpg');
+loadCutout('boom','wild3','assets/fire_angry3.webp');
+// 慢半拍精靈（水）：越拖越慢 → 擔心 → 融化 → 攤成一灘
+loadCutout('slow','calm','assets/water_calm.webp');
+loadCutout('slow','happy','assets/water_happy.webp');
+loadCutout('slow','wild1','assets/water_slow1.webp');
+loadCutout('slow','wild2','assets/water_slow2.webp');
+loadCutout('slow','wild3','assets/water_slow3.webp');
+
+function drawArt(c,x,y,R,r,t,playing){
+  const A=ART[c.key], s=c.state; let im=A.calm, grow=1, shake=0, sway=0;
+  if(s.wild){ const k=s.wildFor; im = k<1.5?A.wild1 : k<3.5?A.wild2 : A.wild3;
+    if(c.key==='boom'){ grow=r/R; shake=Math.min(6,1+k*1.5); }   // 火：越來越大、發抖
+    if(c.key==='slow'){ sway=Math.sin(t*1.5)*3; } }              // 水：慢慢晃
+  else if(playing || t-s.fixedAt<1.5) im=A.happy;
+  im = im||A.calm;
+  // 以待機圖寬度為基準縮放，同一隻角色各張圖比例一致（例如水攤開會變寬）
+  const k = R*2.3/A.calm.width*grow;
+  const wPx = Math.min(im.width*k, R*3.4*grow), hPx = wPx*im.height/im.width;
+  const footY = y + R*0.95; // 腳底對齊原本小精靈的位置
+  g.drawImage(im, x - wPx/2 + sway + (Math.random()-.5)*shake, footY - hPx + (Math.random()-.5)*shake, wPx, hPx);
+}
+
+function drawSprite(x,y,r,col,eyes,sq,rot,t,i){
+  g.save(); g.translate(x,y); g.rotate(rot); g.scale(1/sq,sq);
+  g.fillStyle=col; g.beginPath(); g.ellipse(0,0,r,r*0.92,0,0,7); g.fill();
+  // 小腳
+  g.fillRect(-r*0.45,r*0.75,r*0.25,r*0.25); g.fillRect(r*0.2,r*0.75,r*0.25,r*0.25);
+  const ex=r*0.32, ey=-r*0.08, er=r*0.12;
+  g.fillStyle='#15161c';
+  for(const sx of [-ex,ex]){
+    if(eyes==='open'){ g.beginPath(); g.ellipse(sx,ey,er,er*1.25,0,0,7); g.fill(); }
+    else if(eyes==='half'){ g.fillRect(sx-er,ey,er*2,er*0.9); }
+    else if(eyes==='closed'){ g.fillRect(sx-er,ey+er*0.3,er*2,er*0.35); }
+    else if(eyes==='swirl'){ g.strokeStyle='#15161c'; g.lineWidth=3; g.beginPath(); for(let a=0;a<12;a+=0.3){ const rr=a*er/12; g.lineTo(sx+Math.cos(a+t*8)*rr, ey+Math.sin(a+t*8)*rr); } g.stroke(); }
+  }
+  // 方塊腮紅（眼睛下方偏右上）
+  g.fillStyle='#ffffff55'; for(const sx of [-ex,ex]) g.fillRect(sx+er*0.3, ey+er*1.6, er*1.1, er*0.7);
+  g.restore();
+}
+
+function drawPrompt(c,x,y,t){
+  const s=c.state, w=170, h=96;
+  g.save(); g.translate(x,y);
+  g.fillStyle='#f2efe6'; roundRect(-w/2,-h/2,w,h,14); g.fill();
+  g.beginPath(); g.moveTo(-8,h/2); g.lineTo(8,h/2); g.lineTo(0,h/2+10); g.fill();
+  drawIcon(c.icon, -w/2+44, -2, t);
+  g.fillStyle='#15161c'; g.textAlign='left'; g.font='bold 14px sans-serif';
+  wrapText(c.gesture, -w/2+82, -16, w-90, 18);
+  // 緩衝時間 / 長按進度
+  const pct = c.hold ? s.hold/c.hold : 0;
+  g.fillStyle='#15161c22'; g.fillRect(-w/2+12,h/2-14,w-24,5);
+  g.fillStyle = s.wildFor<CFG.BUFFER_SEC ? '#63b0ff' : '#ff6b57';
+  g.fillRect(-w/2+12,h/2-14,(w-24)*(c.hold?pct:Math.max(0,1-s.wildFor/CFG.BUFFER_SEC)),5);
+  g.restore();
+}
+function wrapText(s,x,y,maxW,lh){ let line=''; for(const ch of s){ if(g.measureText(line+ch).width>maxW){ g.fillText(line,x,y); line=ch; y+=lh; } else line+=ch; } g.fillText(line,x,y); }
+function roundRect(x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
+
+// 手勢圖示：簡化的小人（頭＋兩手）
+function drawIcon(kind,cx,cy,t){
+  g.save(); g.translate(cx,cy); g.strokeStyle='#15161c'; g.fillStyle='#15161c'; g.lineWidth=4; g.lineCap='round';
+  g.beginPath(); g.arc(0,-18,7,0,7); g.fill(); g.beginPath(); g.moveTo(0,-10); g.lineTo(0,22); g.stroke();
+  const arm=(ax,ay,bx,by)=>{g.beginPath();g.moveTo(ax,ay);g.lineTo(bx,by);g.stroke();};
+  const k=(Math.sin(t*5)+1)/2;
+  if(kind==='down'){ const yy=-6+k*22; arm(0,-4,-18,yy); arm(0,-4,18,yy); arrow(26,-8,26,16); }
+  if(kind==='shake'){ const yy=-14+Math.sin(t*14)*12; arm(0,-4,-18,yy); arm(0,-4,18,yy); }
+  if(kind==='up'){ arm(0,-4,-14,-34); arm(0,-4,14,-34); }
+  if(kind==='cross'){ arm(0,-4,12,-34); arm(0,-4,-12,-34); g.strokeStyle='#ff6b57'; arm(-8,-38,8,-24); arm(8,-38,-8,-24); }
+  if(kind==='tpose'){ arm(0,-4,-28,-4); arm(0,-4,28,-4); }
+  g.restore();
+}
+function arrow(x1,y1,x2,y2){ g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.lineTo(x2-5,y2-6); g.moveTo(x2,y2); g.lineTo(x2+5,y2-6); g.stroke(); }
+function drawConductHint(cx,cy,t){
+  const k=(Math.sin(t*4)+1)/2, sp=30+k*70;
+  g.save(); g.translate(cx,cy); g.fillStyle='#f2efe6'; g.strokeStyle='#f2efe6'; g.lineWidth=5; g.lineCap='round';
+  g.beginPath(); g.arc(0,-30,14,0,7); g.fill(); g.beginPath(); g.moveTo(0,-14); g.lineTo(0,40); g.stroke();
+  g.beginPath(); g.moveTo(-14,-4); g.lineTo(-sp,4); g.moveTo(14,-4); g.lineTo(sp,4); g.stroke();
+  g.restore();
+}
+
+function drawResult(){
+  const s=Math.ceil(game.score);
+  const [rank,line] = s>=95?['S','傳說級指揮家，五隻精靈都想簽你'] : s>=85?['A','樂團很服你，只有一點點小騷動'] : s>=70?['B','演出成功！不過觀眾聽到了奇怪的聲音'] : s>=50?['C','精靈們玩得很開心，你比較累'] : ['D','這是一場前衛實驗音樂會'];
+  const worst = game.wildTotal.indexOf(Math.max(...game.wildTotal));
+  g.fillStyle='#0e0f14dd'; g.fillRect(0,0,W,H); g.textAlign='center'; g.fillStyle='#f2efe6';
+  g.font='bold 120px sans-serif'; g.fillText(rank, W/2, H*0.36);
+  g.font='bold 36px sans-serif'; g.fillText(`${s} 分`, W/2, H*0.36+60);
+  g.font='22px sans-serif'; g.fillText(line, W/2, H*0.36+110);
+  g.font='16px sans-serif'; g.fillStyle='#f2efe6aa';
+  g.fillText(`成功糾正 ${game.fixes} 次・最讓你頭痛的是 ${CHARS[worst].name}・中斷指揮 ${game.conductBreak.toFixed(1)} 秒`, W/2, H*0.36+150);
+}
+
+// ============================================================
+//  啟動
+// ============================================================
+const startEl=document.getElementById('start');
+document.getElementById('btnCam').onclick=async()=>{
+  initAudio(); startEl.innerHTML='<p>載入骨架模型中……</p>';
+  try{ await initCam(); startEl.remove(); }
+  catch(e){ console.error(e); startEl.innerHTML='<p>攝影機或模型載入失敗：'+e.message+'</p><p>改用鍵盤模式，按 Enter 開始</p>'; setTimeout(()=>startEl.remove(),2500); camCv.style.display='none'; }
+};
+document.getElementById('btnKey').onclick=()=>{ initAudio(); startEl.remove(); camCv.style.display='none'; };
+window.__dbg = { CHARS, game, ART }; // 除錯用
+setInterval(()=>tick(performance.now()),16); // 用 setInterval 而非 rAF，視窗被遮住時邏輯仍持續
+</script>
+</body>
+</html>
