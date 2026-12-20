@@ -266,47 +266,92 @@ for (const el of spiritEls) { const c = document.createElement('span'); c.classN
 
 // ------------------------------------------------------------
 //  攝影機骨架追蹤（MediaPipe Pose，本機 lib/ 可離線）
-//  同時偵測最多 3 人，只追蹤「站在中央、離鏡頭最近」的那位，避免抓到排隊的觀眾
+//  ‧ 推論跟著攝影機的新畫面跑（每秒約 30 次），不跟畫面更新搶時間
+//  ‧ 只追蹤 1 人（追蹤模式不必每張都重新搜尋全畫面，快很多）；站太偏邊的人不理會
+//  ‧ 骨架點用 One Euro 濾波去抖動：手不動時很穩，手快速移動時幾乎不延遲
+//  ‧ F 鍵切換「精準模型」（較準但較吃效能，需網路下載一次）
 // ------------------------------------------------------------
-let pose = null, useCam = false, lastPoseAt = -99, lastVT = -1, trackCx = null;
+let pose = null, vision = null, fileset = null, useCam = false, lastPoseAt = -99, lastVT = -1, busy = false, model = 'lite';
 const video = $('camVideo'), camCv = $('camView'), cg = camCv.getContext('2d');
 const P = { ok: false };
+const PERF = { poseMs: 0, camFps: 0, camN: 0, camT: 0, skip: false, renderFps: 0, rN: 0, rT: 0 };
+const MODEL_URL = {
+  lite: ['./lib/pose_landmarker_lite.task', 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'],
+  full: ['https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'],
+};
+async function makeLandmarker(kind) {
+  const local = location.protocol.startsWith('http'), urls = MODEL_URL[kind];
+  const path = kind === 'lite' && local ? urls[0] : urls[urls.length - 1];
+  for (const delegate of ['GPU', 'CPU']) {
+    try {
+      return await vision.PoseLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: path, delegate }, runningMode: 'VIDEO', numPoses: 1,
+        minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+    } catch (e) { console.warn('骨架模型 ' + delegate + ' 載入失敗', e); }
+  }
+  throw new Error('骨架模型載入失敗');
+}
 async function initCam() {
   const local = location.protocol.startsWith('http');
   const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-  const vision = await import(local ? './lib/vision_bundle.mjs' : CDN + '/vision_bundle.mjs');
-  const fs = await vision.FilesetResolver.forVisionTasks(local ? new URL('./lib/wasm', location.href).href : CDN + '/wasm');
-  pose = await vision.PoseLandmarker.createFromOptions(fs, {
-    baseOptions: { modelAssetPath: local ? './lib/pose_landmarker_lite.task' : 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU' },
-    runningMode: 'VIDEO', numPoses: 3 });
-  video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+  vision = await import(local ? './lib/vision_bundle.mjs' : CDN + '/vision_bundle.mjs');
+  fileset = await vision.FilesetResolver.forVisionTasks(local ? new URL('./lib/wasm', location.href).href : CDN + '/wasm');
+  pose = await makeLandmarker('lite');
+  video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } });
   await video.play(); useCam = true; camCv.classList.remove('hidden');
+  if (video.requestVideoFrameCallback) { const loop = () => { runPose(); video.requestVideoFrameCallback(loop); }; video.requestVideoFrameCallback(loop); }
+  else setInterval(runPose, 15);
 }
-function pickPlayer(all) {
-  let best = null, bestScore = -1e9;
-  for (const L of all || []) {
-    if (L[11].visibility < 0.5 || L[12].visibility < 0.5) continue;
-    const cx = 1 - (L[11].x + L[12].x) / 2, sw = Math.hypot(L[11].x - L[12].x, L[11].y - L[12].y);
-    if (Math.abs(cx - 0.5) > 0.32) continue; // 太偏邊：多半是路過或排隊的人
-    let s = sw * 4 - Math.abs(cx - 0.5);        // 越近（肩越寬）、越中間越優先
-    if (trackCx != null) s -= Math.abs(cx - trackCx) * 2; // 盡量繼續追同一個人
-    if (s > bestScore) { bestScore = s; best = L; }
+async function switchModel() {
+  if (!vision) return;
+  const next = model === 'lite' ? 'full' : 'lite';
+  showToast(next === 'full' ? '載入精準模型中……' : '切換回輕量模型');
+  try { const p = await makeLandmarker(next); const old = pose; pose = p; model = next; lastVT = -1; old?.close?.(); showToast(next === 'full' ? '精準模型：較準、較吃效能' : '輕量模型：較快'); }
+  catch (e) { showToast('精準模型載入失敗（需要網路），維持輕量模型'); }
+}
+// One Euro 濾波：慢動作時強力去抖，快動作時放鬆以免延遲
+class OneEuro {
+  constructor(minCut = 1.4, beta = 6, dCut = 1) { Object.assign(this, { minCut, beta, dCut, x: null, dx: 0, t: 0 }); }
+  f(x, t) {
+    if (this.x == null || t - this.t > 0.5) { this.x = x; this.dx = 0; this.t = t; return x; }
+    const dt = Math.max(1e-3, t - this.t); this.t = t;
+    const a = c => 1 / (1 + 1 / (2 * Math.PI * c * dt));
+    this.dx += a(this.dCut) * ((x - this.x) / dt - this.dx);
+    this.x += a(this.minCut + this.beta * Math.abs(this.dx)) * (x - this.x);
+    return this.x;
   }
-  return best;
 }
-function readPose(ms) {
-  if (!useCam || !pose || video.readyState < 2 || video.currentTime === lastVT) return;
+const LM = { nose: 0, ls: 12, rs: 11, le: 14, re: 13, lw: 16, rw: 15 }; // 鏡像：玩家左側用 MediaPipe 的右側點
+const filt = Object.fromEntries(Object.keys(LM).map(k => [k, { x: new OneEuro(), y: new OneEuro() }]));
+function runPose() {
+  if (!useCam || !pose || busy || video.readyState < 2 || video.currentTime === lastVT) return;
   lastVT = video.currentTime;
-  const r = pose.detectForVideo(video, ms), lm = pickPlayer(r.landmarks);
-  cg.save(); cg.translate(camCv.width, 0); cg.scale(-1, 1); cg.drawImage(video, 0, 0, camCv.width, camCv.height); cg.restore();
-  if (!lm) { P.ok = false; if (ms / 1000 - lastPoseAt > 2) trackCx = null; return; }
-  const pt = i => ({ x: 1 - lm[i].x, y: lm[i].y, v: lm[i].visibility }); // 鏡像：玩家左手在畫面左
-  Object.assign(P, { nose: pt(0), ls: pt(12), rs: pt(11), le: pt(14), re: pt(13), lw: pt(16), rw: pt(15) });
+  const ms = performance.now(), t = ms / 1000;
+  PERF.camN++; if (t - PERF.camT >= 1) { PERF.camFps = PERF.camN / (t - PERF.camT); PERF.camN = 0; PERF.camT = t; }
+  if (PERF.skip = PERF.poseMs > 30 && !PERF.skip) return; // 電腦太慢：隔一張處理一次，保持畫面順暢
+  busy = true;
+  let r; try { r = pose.detectForVideo(video, ms); } catch (e) { console.warn(e); busy = false; return; }
+  PERF.poseMs += (performance.now() - ms - PERF.poseMs) * 0.1; busy = false;
+  const lm = r.landmarks && r.landmarks[0];
+  const camVisible = !camCv.classList.contains('hidden');
+  if (camVisible) { cg.save(); cg.translate(camCv.width, 0); cg.scale(-1, 1); cg.drawImage(video, 0, 0, camCv.width, camCv.height); cg.restore(); }
+  if (!lm || lm[11].visibility < 0.5 || lm[12].visibility < 0.5) { P.ok = false; return; }
+  const cx = 1 - (lm[11].x + lm[12].x) / 2;
+  if (Math.abs(cx - 0.5) > 0.35) { P.ok = false; return; } // 太偏邊：多半是路過或排隊的人
+  for (const [k, i] of Object.entries(LM)) P[k] = { x: filt[k].x.f(1 - lm[i].x, t), y: filt[k].y.f(lm[i].y, t), v: lm[i].visibility };
   P.sw = Math.max(0.05, Math.hypot(P.ls.x - P.rs.x, P.ls.y - P.rs.y));
-  trackCx = (P.ls.x + P.rs.x) / 2;
-  P.ok = easy ? (P.lw.v > 0.3 || P.rw.v > 0.3) : (P.lw.v > 0.3 && P.rw.v > 0.3); lastPoseAt = ms / 1000;
-  cg.strokeStyle = '#63e0a8'; cg.lineWidth = 3; const S = p => [p.x * camCv.width, p.y * camCv.height];
-  for (const [a, b] of [[P.ls, P.rs], [P.ls, P.le], [P.le, P.lw], [P.rs, P.re], [P.re, P.rw]]) { cg.beginPath(); cg.moveTo(...S(a)); cg.lineTo(...S(b)); cg.stroke(); }
+  P.ok = easy ? (P.lw.v > 0.3 || P.rw.v > 0.3) : (P.lw.v > 0.3 && P.rw.v > 0.3); lastPoseAt = t;
+  P.fresh = true;
+  if (camVisible) {
+    cg.strokeStyle = '#63e0a8'; cg.lineWidth = 3; const S = p => [p.x * camCv.width, p.y * camCv.height];
+    for (const [a, b] of [[P.ls, P.rs], [P.ls, P.le], [P.le, P.lw], [P.rs, P.re], [P.re, P.rw]]) { cg.beginPath(); cg.moveTo(...S(a)); cg.lineTo(...S(b)); cg.stroke(); }
+    cg.fillStyle = '#ffd36b'; for (const p of [P.lw, P.rw]) { cg.beginPath(); cg.arc(...S(p), 5, 0, 7); cg.fill(); }
+  }
+}
+let toastTimer = 0;
+function showToast(msg) {
+  let el = $('engineToast'); if (!el) { el = document.createElement('div'); el.id = 'engineToast'; el.className = 'mode-badge'; el.style.cssText = 'left:50%;transform:translateX(-50%);top:14px;background:#3b2a12ee'; document.body.appendChild(el); }
+  el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.hidden = true, 2600);
 }
 
 // ------------------------------------------------------------
@@ -502,7 +547,7 @@ const fxCv = document.createElement('canvas'); fxCv.id = 'fxLayer'; stage.append
 const fx = fxCv.getContext('2d');
 const FX = {
   parts: [], rings: [], trail: { L: [], R: [] }, flash: 0,
-  size() { const r = stage.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1); const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr); if (fxCv.width !== w || fxCv.height !== h) { fxCv.width = w; fxCv.height = h; } return r; },
+  size() { const r = stage.getBoundingClientRect(), dpr = 1; const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr); if (fxCv.width !== w || fxCv.height !== h) { fxCv.width = w; fxCv.height = h; } return r; },
   at(el) { const s = stage.getBoundingClientRect(), r = (el.querySelector('.spirit-art') || el).getBoundingClientRect(); return { x: (r.left + r.width / 2 - s.left) / s.width, y: (r.top + r.height / 2 - s.top) / s.height }; },
   burst(x, y, n, colors, speed = 1) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = (0.15 + Math.random() * 0.5) * speed; this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.25 * speed, life: 1, size: 3 + Math.random() * 6, color: colors[i % colors.length], star: Math.random() < 0.4 }); } },
   success(role, combo) {
@@ -518,6 +563,9 @@ const FX = {
   beat(t) { this.flash = 1; if (!G.body || !useCam) return; for (const h of ['L', 'R']) { const q = this.hand(h); if (q) this.rings.push({ x: q.x, y: q.y, r: 0, life: 0.7, color: '#ffe7a8' }); } },
   hand(h) { const b = G.body; if (!b) return null; const v = b[h]; return { x: clamp(0.5 + v.x * 0.085, 0.03, 0.97), y: clamp(0.8 + v.y * 0.12, 0.05, 0.98) }; },
   draw(dt, present) {
+    const idle = !this.parts.length && !this.rings.length && !this.trail.L.length && !this.trail.R.length && !(present && useCam);
+    if (idle) { if (this.dirty) { fx.clearRect(0, 0, fxCv.width, fxCv.height); this.dirty = false; } return; }
+    this.dirty = true;
     const r = this.size(), W = fxCv.width, H = fxCv.height, k = W / Math.max(1, r.width);
     fx.clearRect(0, 0, W, H); fx.globalCompositeOperation = 'lighter';
     // 手部光點與軌跡
@@ -633,7 +681,6 @@ let prevT = performance.now() / 1000, debug = false;
 const dbgEl = $('engineDebug');
 setInterval(() => {
   const ms = performance.now(), t = ms / 1000, dt = Math.min(0.5, t - prevT); prevT = t;
-  readPose(ms);
   pollWild(t);
   const g = useCam ? gestures(t) : null;
   const present = useCam && P.ok && t - lastPoseAt < 0.5;
@@ -653,14 +700,15 @@ setInterval(() => {
   updateArms(present, dt);
   updateMeter(t);
   FX.draw(dt, present);
-  if (debug) dbgEl.textContent = JSON.stringify({ cam: useCam, ok: P.ok, easy, tut: tutStage(), game: gp(), bpm: TEMPO.bpm.toFixed(0), steady: TEMPO.steady.toFixed(2), score: SC.on ? scoreTotal() : null, ...G.dbg, beats: G.beats, g }, null, 0).replace(/,"/g, ',\n"');
+  PERF.rN++; if (t - PERF.rT >= 1) { PERF.renderFps = PERF.rN / (t - PERF.rT); PERF.rN = 0; PERF.rT = t; }
+  if (debug) dbgEl.textContent = JSON.stringify({ model, poseMs: PERF.poseMs.toFixed(1), camFps: PERF.camFps.toFixed(0), loopFps: PERF.renderFps.toFixed(0), cam: useCam, ok: P.ok, easy, tut: tutStage(), game: gp(), bpm: TEMPO.bpm.toFixed(0), steady: TEMPO.steady.toFixed(2), score: SC.on ? scoreTotal() : null, ...G.dbg, beats: G.beats, g }, null, 0).replace(/,"/g, ',\n"');
 }, 16);
 
 // ------------------------------------------------------------
 //  鍵盤：測試用與工作人員快捷鍵
 // ------------------------------------------------------------
 const help = document.createElement('div'); help.className = 'staff-help'; help.hidden = true;
-help.textContent = '工作人員快捷鍵\n\nH　顯示／隱藏這個說明\nG　跳過教學，直接進正式演出\nE　簡易模式（單手、小朋友也能玩）\nEsc　重置回開場\nC　顯示／隱藏攝影機小畫面\nD　除錯資訊\n\n鍵盤測試：Enter 開始、空白鍵＝指揮（連按可控制速度）、1～5＝糾正';
+help.textContent = '工作人員快捷鍵\n\nH　顯示／隱藏這個說明\nG　跳過教學，直接進正式演出\nE　簡易模式（單手、小朋友也能玩）\nF　切換精準骨架模型（較準、較吃效能，需網路）\nEsc　重置回開場\nC　顯示／隱藏攝影機小畫面\nD　除錯資訊\n\n鍵盤測試：Enter 開始、空白鍵＝指揮（連按可控制速度）、1～5＝糾正';
 document.body.appendChild(help);
 const badge = document.createElement('div'); badge.className = 'mode-badge'; badge.textContent = '簡易模式'; badge.hidden = true; document.body.appendChild(badge);
 addEventListener('keydown', e => {
@@ -673,6 +721,7 @@ addEventListener('keydown', e => {
   if (k === 'h') help.hidden = !help.hidden;
   if (k === 'e') { easy = !easy; badge.hidden = !easy; }
   if (k === 'g') window.skipToGame?.();
+  if (k === 'f') switchModel();
 });
 addEventListener('keyup', e => { if (e.code === 'Space') spaceHeld = false; });
 addEventListener('blur', () => { spaceHeld = false; });
