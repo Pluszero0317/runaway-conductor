@@ -1,23 +1,32 @@
 // ============================================================
 //  失控的指揮家 — 互動引擎
-//  介面、流程、計分、排行榜：組員的 index.html（不改動）
+//  介面、流程、排行榜：組員的 index.html
 //  這個檔案負責：攝影機骨架追蹤 → 手勢判定 → 呼叫介面的 API
-//               即時合成音樂、手繪角色圖切換
+//               音樂（指揮速度控制節奏）、計分、特效、手繪角色圖切換
 //  介面狀態一律從 DOM / API 讀取，所以鍵盤模式（組員內建）也有音樂與角色圖。
 // ============================================================
 const $ = id => document.getElementById(id);
 const stage = $('stage');
 const spiritEls = [...document.querySelectorAll('.spirit')];
 const roleEl = role => spiritEls.find(el => el.dataset.role === role);
+const ROLE_OF = { '1': 'drum', '2': 'bass', '3': 'xylophone', '4': 'synth', '5': 'voice' };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const gp = () => window.gamePreview ? window.gamePreview.getState() : null;
+const tutStage = () => window.getTutorialStage ? window.getTutorialStage() : null;
 
 const CFG = {
-  BPM: 108,
+  BPM: 108,               // 基準速度
+  BPM_MIN: 78, BPM_MAX: 152,
+  TURN_REF: 60 / 108,     // 每一次「開」或「合」＝一拍：每 0.56 秒一次 = 基準速度
   RAISE_HOLD: 1.0,        // 舉手開場需維持秒數
   BEATS_PER_CYCLE: 2,     // 「開、合」= 兩次轉折算一次指揮
   CONDUCT_ALIVE: 1.0,     // 最後一次轉折後幾秒內算「正在指揮」
   STABLE: 0.25,           // 舉手／交叉需穩定幾秒才算（避免誤觸）
   LOST_RESET: 15,         // 玩家離開多久回到招募畫面
+  ATTRACT_AFTER: 20,      // 沒人多久開始待機表演
+  FIRST_TEACH_GRACE: 2.5, // 新口令第一次出現：前幾秒不算反應時間
 };
+let easy = false;         // 簡易模式（小孩、單手也能玩）：E 鍵切換
 
 // ------------------------------------------------------------
 //  狀態：從介面 DOM 讀出哪些精靈失控
@@ -35,78 +44,139 @@ function pollWild(t) {
 const wildFor = (role, t) => wild[role].on ? t - wild[role].since : 0;
 
 // ------------------------------------------------------------
-//  音樂（Web Audio 即時合成，五條聲部對應五隻精靈）
+//  指揮速度：每次轉折的間隔 → 音樂速度；手張開的幅度 → 音量；間隔穩不穩 → 穩定度
 // ------------------------------------------------------------
-let AC = null, master, bus = {}, noiseBuf, playing = false, nextStep = 0, stepIdx = 0, energy = 1;
+const TEMPO = { bpm: CFG.BPM, target: CFG.BPM, mul: 1, amp: 1, steady: 0.85, ivs: [], lastTurn: -99 };
+function onTurn(t, amp) {
+  const iv = t - TEMPO.lastTurn; TEMPO.lastTurn = t;
+  G.beats++; G.lastBeat = t;
+  if (iv > 0.25 && iv < 2.2) {
+    TEMPO.ivs.push(iv); if (TEMPO.ivs.length > 6) TEMPO.ivs.shift();
+    const sorted = [...TEMPO.ivs].sort((a, b) => a - b), med = sorted[sorted.length >> 1];
+    TEMPO.target = clamp(CFG.BPM * CFG.TURN_REF / med, CFG.BPM_MIN, CFG.BPM_MAX);
+    if (TEMPO.ivs.length >= 3) {
+      const m = TEMPO.ivs.reduce((s, v) => s + v, 0) / TEMPO.ivs.length;
+      const sd = Math.sqrt(TEMPO.ivs.reduce((s, v) => s + (v - m) ** 2, 0) / TEMPO.ivs.length);
+      TEMPO.steady += (clamp(1 - (sd / m) * 2.5, 0, 1) - TEMPO.steady) * 0.35;
+    }
+  }
+  if (amp != null) TEMPO.amp += (clamp(0.7 + amp * 0.2, 0.75, 1.25) - TEMPO.amp) * 0.4;
+  FX.beat(t);
+}
+function resetTempo() { Object.assign(TEMPO, { bpm: CFG.BPM, target: CFG.BPM, mul: 1, amp: 1, steady: 0.85, ivs: [], lastTurn: -99 }); }
+
+// ------------------------------------------------------------
+//  音樂：有分軌音檔就用音檔（assets/music/music.json），否則即時合成
+// ------------------------------------------------------------
+let AC = null, master, comp, revIn, bus = {}, noiseBuf, playing = false, nextStep = 0, stepIdx = 0, energy = 1, climax = false;
+const STEMS = { ok: false, base: CFG.BPM, buf: {}, src: [], gain: {} };
 function initAudio() {
   if (AC) return;
   AC = new (window.AudioContext || window.webkitAudioContext)();
   master = AC.createGain(); master.gain.value = 0.8;
-  const comp = AC.createDynamicsCompressor(); master.connect(comp); comp.connect(AC.destination);
-  for (const r of ['drum', 'bass', 'xylophone', 'synth', 'voice']) { const b = AC.createGain(); b.connect(master); bus[r] = b; }
+  comp = AC.createDynamicsCompressor(); master.connect(comp); comp.connect(AC.destination);
+  // 簡單殘響：讓合成音樂有音樂廳的空間感
+  const conv = AC.createConvolver(), len = AC.sampleRate * 2.2, ir = AC.createBuffer(2, len, AC.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+  conv.buffer = ir; revIn = AC.createGain(); revIn.gain.value = 0.22; const revOut = AC.createGain(); revOut.gain.value = 0.5;
+  revIn.connect(conv); conv.connect(revOut); revOut.connect(master);
+  for (const r of ['drum', 'bass', 'xylophone', 'synth', 'voice']) { const b = AC.createGain(); b.connect(master); if (r !== 'drum' && r !== 'bass') b.connect(revIn); bus[r] = b; }
   noiseBuf = AC.createBuffer(1, AC.sampleRate * 0.5, AC.sampleRate);
   const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  loadStems();
+}
+async function loadStems() {
+  if (!location.protocol.startsWith('http')) return;
+  try {
+    const r = await fetch('assets/music/music.json'); if (!r.ok) return;
+    const m = await r.json(); STEMS.base = m.bpm || CFG.BPM;
+    for (const role of Object.keys(bus)) for (const v of ['', '_wild']) {
+      const f = m.files && m.files[role + v]; if (!f) continue;
+      const ab = await (await fetch('assets/music/' + f)).arrayBuffer();
+      STEMS.buf[role + v] = await AC.decodeAudioData(ab);
+    }
+    STEMS.ok = Object.keys(bus).every(r => STEMS.buf[r]);
+    if (STEMS.ok) console.info('使用分軌音樂', Object.keys(STEMS.buf));
+  } catch (e) { console.info('沒有分軌音樂，使用即時合成', e.message); }
+}
+function startStems() {
+  const t = AC.currentTime + 0.05;
+  for (const key of Object.keys(STEMS.buf)) {
+    const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = STEMS.buf[key]; s.loop = true;
+    g.gain.value = key.endsWith('_wild') ? 0 : 1; s.connect(g); g.connect(bus[key.replace('_wild', '')]); s.start(t);
+    STEMS.src.push(s); STEMS.gain[key] = g;
+  }
+}
+function updateStems(dt) {
+  const rate = TEMPO.bpm * TEMPO.mul / STEMS.base;
+  for (const s of STEMS.src) s.playbackRate.value = rate;
+  for (const role of Object.keys(bus)) {
+    const w = wild[role].on, gw = STEMS.gain[role + '_wild'], gn = STEMS.gain[role]; if (!gn) continue;
+    const k = Math.min(1, dt * 6);
+    if (gw) { gw.gain.value += ((w ? 1 : 0) - gw.gain.value) * k; gn.gain.value += ((w ? 0 : 1) - gn.gain.value) * k; }
+    else gn.gain.value += ((w && role === 'xylophone' ? 0.15 : 1) - gn.gain.value) * k; // 沒有失控版：瞌睡精靈變小聲
+  }
 }
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 function env(n, t, a, peak, dec) { n.gain.setValueAtTime(0.0001, t); n.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a); n.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
 function tone(type, f, t, dur, vol, dest, det = 0) { const o = AC.createOscillator(), e = AC.createGain(); o.type = type; o.frequency.value = f; o.detune.value = det; o.connect(e); e.connect(dest); env(e, t, 0.005, vol, dur); o.start(t); o.stop(t + dur + 0.05); }
 function kick(t, vol, dest) { const o = AC.createOscillator(), e = AC.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12); o.connect(e); e.connect(dest); env(e, t, 0.002, vol, 0.25); o.start(t); o.stop(t + 0.3); }
 function noiseHit(t, vol, dest, hp, dur) { const s = AC.createBufferSource(); s.buffer = noiseBuf; const f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; const e = AC.createGain(); s.connect(f); f.connect(e); e.connect(dest); env(e, t, 0.002, vol, dur); s.start(t); s.stop(t + dur + 0.05); }
+function pluck(f, t, vol, dest) { // 木琴：兩個泛音＋快速衰減
+  tone('sine', f, t, 0.5, vol, dest); tone('sine', f * 4.01, t, 0.08, vol * 0.25, dest); tone('triangle', f * 2, t, 0.18, vol * 0.2, dest);
+}
 
-const CHORDS = [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]];
+const CHORDS = [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 65]];
 const BASS = [36, 33, 29, 31];
 const MEL = [72, 74, 76, 79, 76, 74, 72, 74, 69, 72, 74, 76, 74, 72, 71, 67];
 const VOX = [67, 64, 65, 62];
-const STEP = () => 60 / CFG.BPM / 2;
+const STEP = () => 60 / (TEMPO.bpm * TEMPO.mul) / 2;
 const detune = {};
 
 function playStep(s, t) {
-  const bar = Math.floor(s / 8) % 4, pos = s % 8, en = energy, now = performance.now() / 1000;
+  const bar = Math.floor(s / 8) % 4, pos = s % 8, en = energy * TEMPO.amp * (climax ? 1.12 : 1);
   // 鼓（暴衝：音量暴增）
   { const loud = wild.drum.on ? 3.2 : 1, v = 0.6 * loud * en;
     if (pos === 0 || pos === 4) kick(t, Math.min(1, v), bus.drum);
     if (pos === 2 || pos === 6) noiseHit(t, 0.25 * loud * en, bus.drum, 1500, 0.12);
     noiseHit(t, 0.05 * loud * en, bus.drum, 7000, 0.03);
+    if (climax) noiseHit(t + STEP() / 2, 0.035 * en, bus.drum, 8000, 0.02);
     if (wild.drum.on && pos % 2 === 1) kick(t, 0.7, bus.drum); }
   // 低音（慢半拍：越拖越慢）
-  if (pos % 2 === 0) { const lag = wild.bass.on ? Math.min(0.35, wildFor('bass', now) * 0.05) : 0;
-    tone('triangle', mtof(BASS[bar]), t + lag, 0.35, 0.5 * en, bus.bass); }
+  if (pos % 2 === 0) { const lag = wild.bass.on ? Math.min(0.35, wildFor('bass', performance.now() / 1000) * 0.05) : 0;
+    tone('triangle', mtof(BASS[bar]), t + lag, 0.35, 0.5 * en, bus.bass);
+    if (climax) tone('triangle', mtof(BASS[bar] + 12), t + lag, 0.2, 0.18 * en, bus.bass); }
   // 木琴（瞌睡：聲部消失、打呼）
-  if (pos % 2 === 0 && !wild.xylophone.on) { const n = MEL[bar * 4 + pos / 2]; tone('sine', mtof(n), t, 0.4, 0.28 * en, bus.xylophone); tone('sine', mtof(n + 12), t, 0.15, 0.08 * en, bus.xylophone); }
+  if (pos % 2 === 0 && !wild.xylophone.on) pluck(mtof(MEL[bar * 4 + pos / 2]), t, 0.26 * en, bus.xylophone);
   if (wild.xylophone.on && pos === 0 && bar % 2 === 0) { const o = AC.createOscillator(), e = AC.createGain(), f = AC.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(80, t); o.frequency.linearRampToValueAtTime(60, t + 0.9); f.type = 'lowpass'; f.frequency.value = 400; o.connect(f); f.connect(e); e.connect(bus.xylophone); env(e, t, 0.3, 0.12, 0.8); o.start(t); o.stop(t + 1.3); }
   // 合成器（愛現：擅自獨奏）
   if (wild.synth.on) { const sc = [72, 74, 76, 79, 81, 84, 86, 88]; for (let k = 0; k < 2; k++) tone('square', mtof(sc[(Math.random() * sc.length) | 0]), t + k * STEP() / 2, 0.12, 0.13, bus.synth); }
-  else if (pos === 0 || pos === 3 || pos === 6) CHORDS[bar].forEach(n => tone('sawtooth', mtof(n), t, 0.3, 0.05 * en, bus.synth));
+  else if (pos === 0 || pos === 3 || pos === 6) CHORDS[bar].forEach((n, i) => tone('sawtooth', mtof(n), t, 0.32, 0.04 * en, bus.synth, i % 2 ? 6 : -6));
   // 人聲（走音：音高偏掉＋顫音）
   if (pos === 0 || pos === 4) {
     if (wild.voice.on && detune.voice == null) detune.voice = (Math.random() < .5 ? -1 : 1) * (150 + Math.random() * 250);
     if (!wild.voice.on) detune.voice = null;
-    const o = AC.createOscillator(), f = AC.createBiquadFilter(), e = AC.createGain(); o.type = 'sawtooth'; o.frequency.value = mtof(VOX[bar]); o.detune.value = detune.voice || 0;
-    if (wild.voice.on) { const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = 7; lg.gain.value = 60; l.connect(lg); lg.connect(o.detune); l.start(t); l.stop(t + 0.9); }
+    const o = AC.createOscillator(), f = AC.createBiquadFilter(), e = AC.createGain(); o.type = 'sawtooth'; o.frequency.value = mtof(VOX[bar] + (climax && pos === 4 ? 12 : 0)); o.detune.value = detune.voice || 0;
+    const l = AC.createOscillator(), lg = AC.createGain(); l.frequency.value = wild.voice.on ? 7 : 5; lg.gain.value = wild.voice.on ? 60 : 12; l.connect(lg); lg.connect(o.detune); l.start(t); l.stop(t + 0.9);
     f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 3; o.connect(f); f.connect(e); e.connect(bus.voice); env(e, t, 0.05, 0.25 * en, 0.6); o.start(t); o.stop(t + 0.8);
   }
 }
-function scheduler() { if (!playing || !AC) return; while (nextStep < AC.currentTime + 0.12) { playStep(stepIdx, nextStep); nextStep += STEP(); stepIdx++; } }
-function startMusic() { if (!AC || playing) return; if (AC.state === 'suspended') AC.resume(); playing = true; nextStep = AC.currentTime + 0.05; stepIdx = 0; }
+function scheduler() { if (!playing || !AC || STEMS.ok) return; while (nextStep < AC.currentTime + 0.12) { playStep(stepIdx, nextStep); nextStep += STEP(); stepIdx++; } }
+function startMusic() {
+  if (!AC || playing) return; if (AC.state === 'suspended') AC.resume(); playing = true;
+  if (STEMS.ok) startStems(); else { nextStep = AC.currentTime + 0.05; stepIdx = 0; }
+}
 function stopMusic(finale) {
   if (!playing) return; playing = false;
-  if (finale && AC) { const t = AC.currentTime; [60, 64, 67, 72].forEach(n => tone('triangle', mtof(n), t, 1.8, 0.18, master)); }
+  STEMS.src.forEach(s => { try { s.stop(); } catch { } }); STEMS.src = []; STEMS.gain = {};
+  if (finale && AC) { const t = AC.currentTime; [48, 60, 64, 67, 72].forEach((n, i) => tone('triangle', mtof(n), t + i * 0.03, 2.2, 0.16, master)); }
 }
-function sfx(kind) {
-  if (!AC) return; const t = AC.currentTime;
-  if (kind === 'fix') [72, 76, 79].forEach((n, i) => tone('sine', mtof(n), t + i * 0.06, 0.25, 0.2, master));
+function sfx(kind, combo = 1) {
+  if (!AC) return; const t = AC.currentTime, up = Math.min(combo - 1, 5) * 2; // 連擊越多，成功音越高
+  if (kind === 'fix') [72, 76, 79, 84].forEach((n, i) => tone('sine', mtof(n + up), t + i * 0.05, 0.3, 0.18, master));
   if (kind === 'bad') { tone('square', mtof(46), t, 0.2, 0.1, master); tone('square', mtof(47), t, 0.2, 0.1, master); }
+  if (kind === 'climax') [55, 59, 62, 67].forEach((n, i) => tone('sawtooth', mtof(n), t + i * 0.08, 0.5, 0.06, master));
 }
-// 介面事件 → 音樂
-addEventListener('conductor:curtain-open', () => startMusic());
-addEventListener('conductor:preview-finish', () => stopMusic(true));
-addEventListener('conductor:experience-reset', () => stopMusic(false));
-addEventListener('conductor:correction-complete', () => sfx('fix'));
-addEventListener('conductor:wave-start', () => sfx('bad'));
-// 教學二每完成一步也播成功音（教學 API 沒有發事件，從 DOM 判斷：class 剛出現時才播一次）
-let wasCorrected = false;
-new MutationObserver(() => { const now = stage.classList.contains('corrected-once'); if (now && !wasCorrected) sfx('fix'); wasCorrected = now; })
-  .observe(stage, { attributes: true, attributeFilter: ['class'] });
 
 // ------------------------------------------------------------
 //  手繪角色圖（載入時自動去背），對應組員介面的精靈
@@ -171,13 +241,16 @@ function cutout(src) {
   }
 })();
 function updateArt(t) {
+  const ending = stage.classList.contains('ending-demo');
   for (const [role, A] of Object.entries(ART)) {
     const w = wild[role];
     let k = 'calm', im;
-    if (w.on && A.set.wild.length) {
+    if (ending && SC.mood === 'chaos') { k = 'wild2'; im = A.set.wild[Math.min(1, A.set.wild.length - 1)]; } // 全場大亂的謝幕
+    else if (ending && SC.mood === 'ok') { k = 'calm'; im = A.set.calm; }
+    else if (w.on && A.set.wild.length) {
       const n = A.set.wild.length, lv = Math.min(n - 1, Math.floor((t - w.since) / (WILD_TOTAL / n)));
       k = 'wild' + (lv + 1); im = A.set.wild[lv];
-    } else if (playing || stage.classList.contains('ending-demo')) { k = 'happy'; im = A.set.happy; } // 演奏中、謝幕時開心
+    } else if (playing || ending) { k = 'happy'; im = A.set.happy; } // 演奏中、謝幕時開心
     if (!im) { k = 'calm'; im = A.set.calm; }
     if (A.cur === k) continue;
     A.cur = k;
@@ -187,10 +260,15 @@ function updateArt(t) {
   }
 }
 
+// 每隻精靈頭上的口令標籤（失控時出現，遠處也看得懂要做什麼）
+const CUE_TEXT = { drum: '⬇ 雙手下壓', bass: '↕ 上下揮手', xylophone: '⬆ 雙手舉高', synth: '✕ 頭頂交叉', voice: '⟷ 水平張開 3 秒' };
+for (const el of spiritEls) { const c = document.createElement('span'); c.className = 'spirit-cue'; c.textContent = CUE_TEXT[el.dataset.role]; el.appendChild(c); }
+
 // ------------------------------------------------------------
 //  攝影機骨架追蹤（MediaPipe Pose，本機 lib/ 可離線）
+//  同時偵測最多 3 人，只追蹤「站在中央、離鏡頭最近」的那位，避免抓到排隊的觀眾
 // ------------------------------------------------------------
-let pose = null, useCam = false, lastPoseAt = -99, lastVT = -1;
+let pose = null, useCam = false, lastPoseAt = -99, lastVT = -1, trackCx = null;
 const video = $('camVideo'), camCv = $('camView'), cg = camCv.getContext('2d');
 const P = { ok: false };
 async function initCam() {
@@ -200,20 +278,33 @@ async function initCam() {
   const fs = await vision.FilesetResolver.forVisionTasks(local ? new URL('./lib/wasm', location.href).href : CDN + '/wasm');
   pose = await vision.PoseLandmarker.createFromOptions(fs, {
     baseOptions: { modelAssetPath: local ? './lib/pose_landmarker_lite.task' : 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU' },
-    runningMode: 'VIDEO', numPoses: 1 });
+    runningMode: 'VIDEO', numPoses: 3 });
   video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
   await video.play(); useCam = true; camCv.classList.remove('hidden');
+}
+function pickPlayer(all) {
+  let best = null, bestScore = -1e9;
+  for (const L of all || []) {
+    if (L[11].visibility < 0.5 || L[12].visibility < 0.5) continue;
+    const cx = 1 - (L[11].x + L[12].x) / 2, sw = Math.hypot(L[11].x - L[12].x, L[11].y - L[12].y);
+    if (Math.abs(cx - 0.5) > 0.32) continue; // 太偏邊：多半是路過或排隊的人
+    let s = sw * 4 - Math.abs(cx - 0.5);        // 越近（肩越寬）、越中間越優先
+    if (trackCx != null) s -= Math.abs(cx - trackCx) * 2; // 盡量繼續追同一個人
+    if (s > bestScore) { bestScore = s; best = L; }
+  }
+  return best;
 }
 function readPose(ms) {
   if (!useCam || !pose || video.readyState < 2 || video.currentTime === lastVT) return;
   lastVT = video.currentTime;
-  const r = pose.detectForVideo(video, ms), lm = r.landmarks && r.landmarks[0];
+  const r = pose.detectForVideo(video, ms), lm = pickPlayer(r.landmarks);
   cg.save(); cg.translate(camCv.width, 0); cg.scale(-1, 1); cg.drawImage(video, 0, 0, camCv.width, camCv.height); cg.restore();
-  if (!lm || lm[11].visibility < 0.5 || lm[12].visibility < 0.5) { P.ok = false; return; }
+  if (!lm) { P.ok = false; if (ms / 1000 - lastPoseAt > 2) trackCx = null; return; }
   const pt = i => ({ x: 1 - lm[i].x, y: lm[i].y, v: lm[i].visibility }); // 鏡像：玩家左手在畫面左
   Object.assign(P, { nose: pt(0), ls: pt(12), rs: pt(11), le: pt(14), re: pt(13), lw: pt(16), rw: pt(15) });
   P.sw = Math.max(0.05, Math.hypot(P.ls.x - P.rs.x, P.ls.y - P.rs.y));
-  P.ok = P.lw.v > 0.3 && P.rw.v > 0.3; lastPoseAt = ms / 1000;
+  trackCx = (P.ls.x + P.rs.x) / 2;
+  P.ok = easy ? (P.lw.v > 0.3 || P.rw.v > 0.3) : (P.lw.v > 0.3 && P.rw.v > 0.3); lastPoseAt = ms / 1000;
   cg.strokeStyle = '#63e0a8'; cg.lineWidth = 3; const S = p => [p.x * camCv.width, p.y * camCv.height];
   for (const [a, b] of [[P.ls, P.rs], [P.ls, P.le], [P.le, P.lw], [P.rs, P.re], [P.re, P.rw]]) { cg.beginPath(); cg.moveTo(...S(a)); cg.lineTo(...S(b)); cg.stroke(); }
 }
@@ -222,7 +313,7 @@ function readPose(ms) {
 //  手勢判定（以肩寬為單位，抵消身高與站距）
 // ------------------------------------------------------------
 const hist = [];
-const G = { beats: 0, lastBeat: -99, dir: 0, ext: 0, dbg: {} };
+const G = { beats: 0, lastBeat: -99, dir: 0, ext: 0, peak: 0, trough: 0, dbg: {} };
 function body() {
   const cx = (P.ls.x + P.rs.x) / 2, cy = (P.ls.y + P.rs.y) / 2, s = P.sw;
   const f = p => ({ x: (p.x - cx) / s, y: (p.y - cy) / s });
@@ -232,28 +323,37 @@ function gestures(t) {
   const o = { down: false, shake: false, up: false, cross: false, tpose: false, raise: false };
   if (!P.ok) return o;
   const b = body(), spread = Math.abs(b.L.x - b.R.x), ay = (b.L.y + b.R.y) / 2;
-  hist.push({ t, ay }); while (hist.length && t - hist[0].t > 2.2) hist.shift();
+  hist.push({ t, ay, ly: b.L.y, ry: b.R.y }); while (hist.length && t - hist[0].t > 2.2) hist.shift();
   // 基本指揮：雙手水平距離「開→合」的轉折
+  const turn = easy ? 0.3 : 0.45;
   if (ay > -1.6 && ay < 2.2) {
-    if (G.dir >= 0) { if (spread > G.ext) G.ext = spread; else if (G.ext - spread > 0.45) { G.dir = -1; G.ext = spread; G.beats++; G.lastBeat = t; } }
-    else { if (spread < G.ext) G.ext = spread; else if (spread - G.ext > 0.45) { G.dir = 1; G.ext = spread; G.beats++; G.lastBeat = t; } }
+    if (G.dir >= 0) { if (spread > G.ext) G.ext = spread; else if (G.ext - spread > turn) { G.peak = G.ext; G.dir = -1; G.ext = spread; onTurn(t, G.peak - G.trough); } }
+    else { if (spread < G.ext) G.ext = spread; else if (spread - G.ext > turn) { G.trough = G.ext; G.dir = 1; G.ext = spread; onTurn(t, G.peak - G.trough); } }
   }
-  // 1 下壓：0.6 秒內雙手一起往下超過 0.9 肩寬
+  // 1 下壓：0.6 秒內「兩隻手各自」往下超過 0.8 肩寬（只動一隻手、或身體蹲下不算）
   const w = hist.filter(h => t - h.t < 0.6);
-  if (w.length > 3) o.down = ay - Math.min(...w.map(h => h.ay)) > 0.9 && Math.abs(b.L.y - b.R.y) < 0.6;
-  // 2 上下揮：2 秒內垂直轉折 ≥ 6 次
-  { let rev = 0, d = 0, ext = hist[0]?.ay ?? 0;
-    for (const h of hist) { if (d >= 0) { if (h.ay > ext) ext = h.ay; else if (ext - h.ay > 0.35) { d = -1; ext = h.ay; rev++; } } else { if (h.ay < ext) ext = h.ay; else if (h.ay - ext > 0.35) { d = 1; ext = h.ay; rev++; } } }
-    o.shake = rev >= 6; G.dbg.rev = rev; }
-  // 3 舉高：兩手腕都高於鼻子
-  o.up = b.L.y < b.N.y - 0.2 && b.R.y < b.N.y - 0.2;
-  // 4 頭頂交叉：兩手腕高於鼻子且左右交錯
-  o.cross = b.L.y < b.N.y && b.R.y < b.N.y && (b.L.x - b.R.x) > 0.05 && Math.abs(b.L.x) < 1.2;
-  // 5 水平張開：雙手距離 > 2.6 肩寬，手腕約在肩膀高度
-  o.tpose = spread > 2.6 && Math.abs(b.L.y) < 0.6 && Math.abs(b.R.y) < 0.6;
+  if (w.length > 3) {
+    const dl = b.L.y - Math.min(...w.map(h => h.ly)), dr = b.R.y - Math.min(...w.map(h => h.ry)), th = easy ? 0.6 : 0.8;
+    o.down = easy ? Math.max(dl, dr) > th : (dl > th && dr > th && Math.abs(b.L.y - b.R.y) < 0.6);
+  }
+  // 2 上下揮：2 秒內垂直轉折 ≥ 6 次（簡易模式 4 次，單手也可以）
+  { const series = easy ? (Math.abs(b.L.y - hist[0].ly) > Math.abs(b.R.y - hist[0].ry) ? 'ly' : 'ry') : 'ay';
+    let rev = 0, d = 0, ext = hist[0]?.[series] ?? 0;
+    for (const h of hist) { const v = h[series]; if (d >= 0) { if (v > ext) ext = v; else if (ext - v > 0.35) { d = -1; ext = v; rev++; } } else { if (v < ext) ext = v; else if (v - ext > 0.35) { d = 1; ext = v; rev++; } } }
+    o.shake = rev >= (easy ? 4 : 6); G.dbg.rev = rev; }
+  // 3 舉高：兩手腕都高於鼻子（簡易：一隻手即可）
+  const hiL = b.L.y < b.N.y - 0.2, hiR = b.R.y < b.N.y - 0.2;
+  o.up = easy ? (hiL || hiR) : (hiL && hiR);
+  // 4 頭頂交叉：兩手腕高於鼻子且左右交錯（簡易：一隻手舉高並越過身體中線）
+  o.cross = easy ? ((b.L.y < b.N.y && b.L.x > 0.05) || (b.R.y < b.N.y && b.R.x < -0.05))
+                 : (b.L.y < b.N.y && b.R.y < b.N.y && (b.L.x - b.R.x) > 0.05 && Math.abs(b.L.x) < 1.2);
+  // 5 水平張開：雙手距離 > 2.6 肩寬，手腕約在肩膀高度（簡易：單手側平舉即可）
+  o.tpose = easy ? ((Math.abs(b.L.x) > 1.4 && Math.abs(b.L.y) < 0.7) || (Math.abs(b.R.x) > 1.4 && Math.abs(b.R.y) < 0.7))
+                 : (spread > 2.6 && Math.abs(b.L.y) < 0.6 && Math.abs(b.R.y) < 0.6);
   // 開場：任一手舉高過頭
   o.raise = b.L.y < b.N.y - 0.3 || b.R.y < b.N.y - 0.3;
   G.dbg.spread = spread.toFixed(2); G.dbg.ay = ay.toFixed(2);
+  G.body = b;
   return o;
 }
 const GKEY = { '1': 'down', '2': 'shake', '3': 'up', '4': 'cross', '5': 'tpose' };
@@ -270,8 +370,7 @@ function stableHit(key, on, dt) { // 舉手、交叉需維持一下下才算；�
   D.latched = true; return true;
 }
 function drive(t, dt, g) {
-  const tut = window.getTutorialStage ? window.getTutorialStage() : null;
-  const gp = window.gamePreview ? window.gamePreview.getState() : null;
+  const tut = tutStage(), gs = gp();
   const present = P.ok && t - lastPoseAt < 0.5;
   const newBeats = G.beats - D.beatSeen; D.beatSeen = G.beats;
 
@@ -303,10 +402,10 @@ function drive(t, dt, g) {
     return;
   }
   D.cycleBeats = 0;
-  if (gp && gp.mode === 'playing') {
+  if (gs && gs.mode === 'playing') {
     const conducting = present && t - G.lastBeat < CFG.CONDUCT_ALIVE;
     if (conducting !== D.conducting) { D.conducting = conducting; window.gamePreview.setConducting(conducting); }
-    const k = gp.active; if (!k || !present) { D.holdMs = 0; return; }
+    const k = gs.active; if (!k || !present) { D.holdMs = 0; return; }
     const on = g[GKEY[k]];
     if (k === '5') {
       if (on) { D.holdMs += dt * 1000; window.gamePreview.updateHold(D.holdMs, true); }
@@ -315,6 +414,217 @@ function drive(t, dt, g) {
     } else if (stableHit(k, on, dt)) window.gamePreview.correct(k);
   } else { D.conducting = null; D.holdMs = 0; }
 }
+
+// ------------------------------------------------------------
+//  計分（0～100）：糾正反應速度＋連擊＋持續穩定地指揮
+//   每次糾正最多 7 分（1.5 秒內），慢則遞減到 2 分；快速連續糾正有連擊加分
+//   沒有精靈失控時，每秒指揮可得 0.8 分 × 穩定度
+// ------------------------------------------------------------
+const SC = { on: false, react: 0, combo: 0, maxCombo: 0, comboPts: 0, cond: 0, elig: 0, steadySum: 0, steadyN: 0,
+  rts: [], bpmSum: 0, bpmN: 0, reqAt: {}, taught: new Set(), mood: 'perfect', photo: null, shown: -1 };
+function scoreTotal() { return Math.round(clamp(SC.react + SC.comboPts + SC.cond, 0, 100)); }
+window.engineScore = { final: scoreTotal, stats: () => ({ ...SC, total: scoreTotal() }) };
+let spaceHeld = false;
+function scoreTick(t, dt) {
+  const gs = gp(); if (!SC.on || !gs || gs.mode !== 'playing') return;
+  if (!gs.active && !gs.celebrating) {
+    const conducting = useCam ? !!D.conducting : spaceHeld;
+    SC.elig += dt;
+    if (conducting) {
+      const steady = useCam ? TEMPO.steady : 0.85;
+      SC.cond += dt * 0.8 * (0.6 + 0.4 * steady);
+      SC.steadySum += steady * dt; SC.steadyN += dt; SC.bpmSum += TEMPO.bpm * dt; SC.bpmN += dt;
+    }
+  }
+  const s = scoreTotal();
+  if (s !== SC.shown) { SC.shown = s; const el = $('score'); if (el) el.textContent = s; }
+}
+addEventListener('conductor:game-start', () => {
+  Object.assign(SC, { on: true, react: 0, combo: 0, maxCombo: 0, comboPts: 0, cond: 0, elig: 0, steadySum: 0, steadyN: 0, rts: [], bpmSum: 0, bpmN: 0, reqAt: {}, taught: new Set(window.TUTORIAL_TAUGHT || []), photo: null, shown: -1 });
+  resetTempo(); climax = false;
+});
+addEventListener('conductor:correction-required', e => {
+  const gs = gp(); if (!gs || gs.mode !== 'playing') return;
+  const k = String(e.detail.key), t = performance.now() / 1000;
+  let grace = 0;
+  if (!SC.taught.has(k)) { // 第一次出現的口令：放大教學、音樂放慢、不急著計時
+    SC.taught.add(k); grace = CFG.FIRST_TEACH_GRACE;
+    stage.classList.add('first-teach'); TEMPO.mul = 0.78;
+  }
+  SC.reqAt[k] = t + grace;
+});
+addEventListener('conductor:correction-complete', e => {
+  const k = String(e.detail.key), t = performance.now() / 1000;
+  stage.classList.remove('first-teach'); TEMPO.mul = 1;
+  const rt = Math.max(0, t - (SC.reqAt[k] ?? t));
+  SC.rts.push(rt);
+  SC.react += clamp(7 - (rt - 1.5) * (5 / 6.5), 2, 7);
+  SC.combo = rt <= 3 ? SC.combo + 1 : 0; SC.maxCombo = Math.max(SC.maxCombo, SC.combo);
+  if (SC.combo >= 2) SC.comboPts += Math.min(3, SC.combo - 1);
+  sfx('fix', SC.combo);
+  FX.success(ROLE_OF[k], SC.combo);
+  if (useCam) try { SC.photo = camCv.toDataURL('image/jpeg', 0.85); } catch { } // 糾正那一刻的定格照（只存在這台電腦的記憶體）
+});
+addEventListener('conductor:wave-start', e => {
+  const gs = gp(); sfx('bad');
+  if (gs && e.detail.index === gs.waves - 1) { // 最後一波：高潮
+    climax = true; stage.classList.add('climax'); sfx('climax');
+    const b = document.createElement('div'); b.className = 'climax-banner'; b.textContent = '最後高潮！全部穩住！'; stage.appendChild(b); setTimeout(() => b.remove(), 2300);
+  }
+});
+
+// 結算：評級、稱號、三種謝幕
+function gradeOf(s) { return s >= 88 ? 'S' : s >= 72 ? 'A' : s >= 55 ? 'B' : 'C'; }
+window.engineEnding = data => {
+  const s = data.score, grade = gradeOf(s), all = data.corrected >= data.total;
+  const avgRt = SC.rts.length ? SC.rts.reduce((a, b) => a + b, 0) / SC.rts.length : 9;
+  const steady = SC.steadyN ? SC.steadySum / SC.steadyN : 0, condFrac = SC.elig ? SC.bpmN / SC.elig : 0, avgBpm = SC.bpmN ? SC.bpmSum / SC.bpmN : CFG.BPM;
+  SC.mood = (grade === 'C' || data.corrected < data.total / 2) ? 'chaos' : (all && (grade === 'S' || grade === 'A')) ? 'perfect' : 'ok';
+  const badge = SC.mood === 'chaos' ? '全場大亂也要演完'
+    : all && avgRt <= 2 ? '閃電指揮家'
+    : SC.maxCombo >= 5 ? '精靈之友'
+    : steady >= 0.75 && condFrac >= 0.8 ? '穩如泰山'
+    : avgBpm >= 128 ? '火上加油'
+    : avgBpm <= 92 ? '慢板大師'
+    : grade === 'B' ? '漸入佳境' : '新星指揮家';
+  $('endTitle').textContent = { perfect: '完美演出！', ok: '演出完成！', chaos: '全場大亂……但演出完成了！' }[SC.mood];
+  $('endGrade').textContent = grade; $('endBadge').textContent = badge; $('endExtra').hidden = false;
+  stage.classList.remove('end-perfect', 'end-ok', 'end-chaos'); stage.classList.add('end-' + SC.mood);
+  const fig = $('endPhoto');
+  if (SC.photo) { $('endPhotoImg').src = SC.photo; $('endPhotoCap').textContent = badge; fig.hidden = false; } else fig.hidden = true;
+  if (SC.mood === 'perfect') FX.confetti();
+};
+
+// ------------------------------------------------------------
+//  特效層：舞台上的手部光點（讓玩家知道系統有看到自己）、拍點光圈、成功粒子、連擊
+// ------------------------------------------------------------
+const fxCv = document.createElement('canvas'); fxCv.id = 'fxLayer'; stage.appendChild(fxCv);
+const fx = fxCv.getContext('2d');
+const FX = {
+  parts: [], rings: [], trail: { L: [], R: [] }, flash: 0,
+  size() { const r = stage.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1); const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr); if (fxCv.width !== w || fxCv.height !== h) { fxCv.width = w; fxCv.height = h; } return r; },
+  at(el) { const s = stage.getBoundingClientRect(), r = (el.querySelector('.spirit-art') || el).getBoundingClientRect(); return { x: (r.left + r.width / 2 - s.left) / s.width, y: (r.top + r.height / 2 - s.top) / s.height }; },
+  burst(x, y, n, colors, speed = 1) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = (0.15 + Math.random() * 0.5) * speed; this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.25 * speed, life: 1, size: 3 + Math.random() * 6, color: colors[i % colors.length], star: Math.random() < 0.4 }); } },
+  success(role, combo) {
+    const el = roleEl(role); if (!el) return;
+    const p = this.at(el), col = getComputedStyle(el).getPropertyValue('--color').trim() || '#ffd36b';
+    this.burst(p.x, p.y, 28 + combo * 6, [col, '#fff3c4', '#ffd36b']);
+    this.rings.push({ x: p.x, y: p.y, r: 0, life: 1, color: '#fff1bf' });
+    el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); setTimeout(() => el.classList.remove('pop'), 650);
+    stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake'); setTimeout(() => stage.classList.remove('shake'), 350);
+    if (combo >= 2) { const c = document.createElement('div'); c.className = 'combo'; c.style.left = p.x * 100 + '%'; c.style.top = (p.y * 100 - 12) + '%'; c.innerHTML = 'Combo ×' + combo + '<small>連續快速糾正！</small>'; stage.appendChild(c); setTimeout(() => c.remove(), 1350); }
+  },
+  confetti() { for (let k = 0; k < 5; k++) setTimeout(() => this.burst(0.2 + Math.random() * 0.6, 0.25, 40, ['#ffd36b', '#ff9a52', '#57a5f7', '#c488f4', '#61dbaa', '#fff'], 1.4), k * 250); },
+  beat(t) { this.flash = 1; if (!G.body || !useCam) return; for (const h of ['L', 'R']) { const q = this.hand(h); if (q) this.rings.push({ x: q.x, y: q.y, r: 0, life: 0.7, color: '#ffe7a8' }); } },
+  hand(h) { const b = G.body; if (!b) return null; const v = b[h]; return { x: clamp(0.5 + v.x * 0.085, 0.03, 0.97), y: clamp(0.8 + v.y * 0.12, 0.05, 0.98) }; },
+  draw(dt, present) {
+    const r = this.size(), W = fxCv.width, H = fxCv.height, k = W / Math.max(1, r.width);
+    fx.clearRect(0, 0, W, H); fx.globalCompositeOperation = 'lighter';
+    // 手部光點與軌跡
+    for (const h of ['L', 'R']) {
+      const tr = this.trail[h];
+      if (present && useCam && G.body) { const q = this.hand(h); tr.push(q); if (tr.length > 12) tr.shift(); } else if (tr.length) tr.shift();
+      tr.forEach((q, i) => { const a = (i + 1) / tr.length, rad = (3 + 6 * a) * k * (1 + this.flash * 0.7);
+        const g = fx.createRadialGradient(q.x * W, q.y * H, 0, q.x * W, q.y * H, rad * 2.4);
+        g.addColorStop(0, `rgba(255,240,200,${0.55 * a})`); g.addColorStop(0.35, `rgba(255,200,110,${0.32 * a})`); g.addColorStop(1, 'rgba(255,180,80,0)');
+        fx.fillStyle = g; fx.beginPath(); fx.arc(q.x * W, q.y * H, rad * 2.4, 0, Math.PI * 2); fx.fill(); });
+    }
+    this.flash = Math.max(0, this.flash - dt * 4);
+    // 光圈
+    this.rings = this.rings.filter(o => (o.life -= dt * 1.6) > 0);
+    for (const o of this.rings) { o.r += dt * 0.18; fx.strokeStyle = o.color; fx.globalAlpha = o.life; fx.lineWidth = 3 * k; fx.beginPath(); fx.arc(o.x * W, o.y * H, o.r * W, 0, Math.PI * 2); fx.stroke(); }
+    fx.globalAlpha = 1;
+    // 粒子
+    this.parts = this.parts.filter(p => (p.life -= dt * 0.9) > 0);
+    for (const p of this.parts) {
+      p.vy += dt * 0.55; p.x += p.vx * dt * 0.5; p.y += p.vy * dt * 0.5;
+      fx.globalAlpha = Math.min(1, p.life * 1.5); fx.fillStyle = p.color; const s = p.size * k, x = p.x * W, y = p.y * H;
+      if (p.star) { fx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? s * 0.4 : s; fx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } fx.fill(); }
+      else { fx.beginPath(); fx.arc(x, y, s * 0.6, 0, Math.PI * 2); fx.fill(); }
+    }
+    fx.globalAlpha = 1; fx.globalCompositeOperation = 'source-over';
+  },
+};
+// 教學二成功時也有特效
+let wasCorrected = false;
+new MutationObserver(() => {
+  const now = stage.classList.contains('corrected-once');
+  if (now && !wasCorrected) { sfx('fix'); const el = spiritEls.find(e => e.classList.contains('just-corrected')); if (el) FX.success(el.dataset.role, 1); }
+  wasCorrected = now;
+}).observe(stage, { attributes: true, attributeFilter: ['class'] });
+
+// 舞台背景的小指揮家：有玩家時，手臂跟著玩家的手轉動（觀眾看得出是誰在指揮）
+const ARM = { L: { el: document.querySelector('.hd-bg .conductor-arm-left'), base: Math.atan2(954 - 1012, 847 - 924), a: 0 },
+              R: { el: document.querySelector('.hd-bg .conductor-arm-right'), base: Math.atan2(935 - 1012, 1072 - 996), a: 0 } };
+let armLive = false;
+function updateArms(present, dt) {
+  const live = present && useCam && !!G.body;
+  if (live !== armLive) { armLive = live; for (const h of 'LR') { const A = ARM[h]; if (!A.el) continue; A.el.style.animation = live ? 'none' : ''; if (!live) A.el.style.transform = ''; } }
+  if (!live) return;
+  for (const [h, sh, wr] of [['L', P.ls, P.lw], ['R', P.rs, P.rw]]) {
+    const A = ARM[h]; if (!A.el) continue;
+    const ang = Math.atan2(wr.y - sh.y, (wr.x - sh.x) * 4 / 3);
+    let d = ang - A.base; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    A.a += (d - A.a) * Math.min(1, dt * 12);
+    A.el.style.transform = `rotate(${A.a * 180 / Math.PI}deg)`;
+  }
+}
+
+// ------------------------------------------------------------
+//  速度／穩定度顯示
+// ------------------------------------------------------------
+const meter = document.createElement('div'); meter.className = 'tempo-meter'; meter.hidden = true;
+meter.innerHTML = '速度 ♩<b id="bpmVal">108</b><span>穩定度</span><i id="steadyBar"></i>'; stage.appendChild(meter);
+let meterAt = 0;
+function updateMeter(t) {
+  const gs = gp(), show = !!gs && gs.mode === 'playing';
+  if (meter.hidden === show) meter.hidden = !show;
+  if (!show || t - meterAt < 0.15) return; meterAt = t;
+  $('bpmVal').textContent = Math.round(TEMPO.bpm * TEMPO.mul);
+  $('steadyBar').style.setProperty('--steady', Math.round((useCam ? TEMPO.steady : 0.85) * 100) + '%');
+}
+
+// ------------------------------------------------------------
+//  沒人時的待機表演：拉開布幕、精靈自己亂演奏，吸引路人
+// ------------------------------------------------------------
+const AT = { on: false, idle: 0, next: 0, timers: [] };
+function enterAttract(t) {
+  AT.on = true; AT.next = t + 1;
+  stage.classList.add('attract'); stage.classList.remove('curtains-closed', 'intro-phase');
+  startMusic();
+}
+function exitAttract() {
+  if (!AT.on) return; AT.on = false; AT.idle = 0;
+  AT.timers.forEach(clearTimeout); AT.timers = [];
+  spiritEls.forEach(el => el.classList.remove('abnormal'));
+  stage.classList.remove('attract'); stage.classList.add('curtains-closed', 'intro-phase');
+  stopMusic(false);
+}
+function attractTick(t, dt, present) {
+  const idle = tutStage() === 'idle' && AC && !$('camStart');
+  if (!idle) { exitAttract(); AT.idle = 0; return; }
+  if (present) { exitAttract(); return; }
+  AT.idle += dt;
+  if (!AT.on && AT.idle > CFG.ATTRACT_AFTER) enterAttract(t);
+  if (AT.on && t > AT.next) { // 隨機讓一隻精靈失控幾秒
+    AT.next = t + 3 + Math.random() * 2;
+    const el = spiritEls[(Math.random() * spiritEls.length) | 0]; el.classList.add('abnormal');
+    AT.timers.push(setTimeout(() => el.classList.remove('abnormal'), 2600));
+  }
+}
+addEventListener('pointerdown', () => { AT.idle = 0; exitAttract(); }, true);
+addEventListener('conductor:start', () => exitAttract());
+
+// ------------------------------------------------------------
+//  事件 → 音樂、狀態清理
+// ------------------------------------------------------------
+addEventListener('conductor:curtain-open', () => startMusic());
+addEventListener('conductor:preview-finish', () => { stopMusic(true); SC.on = false; climax = false; TEMPO.mul = 1; stage.classList.remove('climax', 'first-teach'); });
+addEventListener('conductor:experience-reset', () => {
+  stopMusic(false); SC.on = false; SC.photo = null; SC.mood = 'perfect'; climax = false; resetTempo();
+  stage.classList.remove('climax', 'first-teach', 'end-perfect', 'end-ok', 'end-chaos');
+  const ex = $('endExtra'); if (ex) ex.hidden = true; const ph = $('endPhoto'); if (ph) ph.hidden = true;
+});
 
 // ------------------------------------------------------------
 //  主迴圈（用 setInterval：視窗被遮住時邏輯仍持續）
@@ -326,20 +636,46 @@ setInterval(() => {
   readPose(ms);
   pollWild(t);
   const g = useCam ? gestures(t) : null;
+  const present = useCam && P.ok && t - lastPoseAt < 0.5;
   if (g) drive(t, dt, g);
+  // 速度：跟著指揮慢慢靠近目標（停止指揮太久就慢慢回到基準）
+  if (t - TEMPO.lastTurn > 3) TEMPO.target += (CFG.BPM - TEMPO.target) * Math.min(1, dt * 0.5);
+  TEMPO.bpm += (TEMPO.target - TEMPO.bpm) * Math.min(1, dt * 2);
   // 音量：停止指揮（breaking）或布幕關上時變小
   const target = stage.classList.contains('breaking') ? 0.35 : stage.classList.contains('curtains-closed') ? 0.45 : 1;
   energy += (target - energy) * Math.min(1, dt * 3);
-  if (master) master.gain.value = 0.25 + 0.6 * energy;
+  if (master) master.gain.value = (0.25 + 0.6 * energy) * (STEMS.ok ? TEMPO.amp : 1);
+  if (STEMS.ok && playing) updateStems(dt);
   scheduler();
+  scoreTick(t, dt);
+  attractTick(t, dt, present);
   updateArt(t);
-  if (debug) dbgEl.textContent = JSON.stringify({ cam: useCam, ok: P.ok, tut: window.getTutorialStage?.(), game: window.gamePreview?.getState?.(), ...G.dbg, beats: G.beats, g }, null, 0).replace(/,"/g, ',\n"');
+  updateArms(present, dt);
+  updateMeter(t);
+  FX.draw(dt, present);
+  if (debug) dbgEl.textContent = JSON.stringify({ cam: useCam, ok: P.ok, easy, tut: tutStage(), game: gp(), bpm: TEMPO.bpm.toFixed(0), steady: TEMPO.steady.toFixed(2), score: SC.on ? scoreTotal() : null, ...G.dbg, beats: G.beats, g }, null, 0).replace(/,"/g, ',\n"');
 }, 16);
 
+// ------------------------------------------------------------
+//  鍵盤：測試用與工作人員快捷鍵
+// ------------------------------------------------------------
+const help = document.createElement('div'); help.className = 'staff-help'; help.hidden = true;
+help.textContent = '工作人員快捷鍵\n\nH　顯示／隱藏這個說明\nG　跳過教學，直接進正式演出\nE　簡易模式（單手、小朋友也能玩）\nEsc　重置回開場\nC　顯示／隱藏攝影機小畫面\nD　除錯資訊\n\n鍵盤測試：Enter 開始、空白鍵＝指揮（連按可控制速度）、1～5＝糾正';
+document.body.appendChild(help);
+const badge = document.createElement('div'); badge.className = 'mode-badge'; badge.textContent = '簡易模式'; badge.hidden = true; document.body.appendChild(badge);
 addEventListener('keydown', e => {
-  if (e.key === 'd' || e.key === 'D') { debug = !debug; dbgEl.textContent = ''; }
-  if (e.key === 'c' || e.key === 'C') camCv.classList.toggle('hidden');
+  AT.idle = 0; if (AT.on && e.key !== 'Enter') exitAttract();
+  const k = e.key.toLowerCase();
+  if (e.code === 'Space' && !e.repeat) { spaceHeld = true; if (!useCam) onTurn(performance.now() / 1000, null); } // 鍵盤：連按空白鍵的間隔＝指揮速度
+  if (e.repeat) return;
+  if (k === 'd') { debug = !debug; dbgEl.textContent = ''; }
+  if (k === 'c') camCv.classList.toggle('hidden');
+  if (k === 'h') help.hidden = !help.hidden;
+  if (k === 'e') { easy = !easy; badge.hidden = !easy; }
+  if (k === 'g') window.skipToGame?.();
 });
+addEventListener('keyup', e => { if (e.code === 'Space') spaceHeld = false; });
+addEventListener('blur', () => { spaceHeld = false; });
 
 // ------------------------------------------------------------
 //  開始畫面：開攝影機 or 鍵盤測試（也順便解鎖瀏覽器的聲音）
@@ -352,7 +688,7 @@ $('btnCam').onclick = async () => {
 };
 $('btnKey').onclick = () => { initAudio(); startEl.remove(); };
 
-window.__engine = { wild, ART, P, G, D, get playing() { return playing; },
+window.__engine = { wild, ART, P, G, D, SC, TEMPO, AT, FX, get playing() { return playing; }, get easy() { return easy; },
   // 測試用：不用真的攝影機，直接餵入假的骨架位置（座標為 0~1，已鏡像）
   fakePose(pts) { Object.assign(P, pts, { ok: true }); P.sw = Math.max(0.05, Math.hypot(P.ls.x - P.rs.x, P.ls.y - P.rs.y)); lastPoseAt = performance.now() / 1000; useCam = true; },
 }; // 除錯用
