@@ -115,8 +115,8 @@ const ART_FILES = { // calm 待機、happy 演奏中、wild 失控（依時間�
   drum: { calm: 'fire_calm.webp', happy: 'fire_happy.webp', wild: ['fire_angry1.webp', 'fire_angry2.jpg', 'fire_angry3.webp'] },
   bass: { calm: 'water_calm.webp', happy: 'water_happy.webp', wild: ['water_slow1.webp', 'water_slow2.webp', 'water_slow3.webp'] },
   xylophone: { calm: 'crystal_calm.webp', happy: 'crystal_happy.webp', wild: ['crystal_wild1.webp', 'crystal_wild2.webp', 'crystal_wild3.webp'] },
-  synth: { calm: 'soil_calm.webp', wild: ['soil_wild1.webp', 'soil_wild2.webp', 'soil_wild3.webp', 'soil_wild4.webp'] },
-  voice: { calm: 'plant_calm.webp', wild: ['plant_wild1.webp', 'plant_wild2.webp', 'plant_wild3.webp', 'plant_wild4.webp'] },
+  synth: { calm: 'plant_calm.webp', wild: ['plant_wild1.webp', 'plant_wild2.webp', 'plant_wild3.webp', 'plant_wild4.webp'] },
+  voice: { calm: 'soil_calm.webp', wild: ['soil_wild1.webp', 'soil_wild2.webp', 'soil_wild3.webp', 'soil_wild4.webp'] },
 };
 const WILD_TOTAL = 4.5; // 失控幾秒後到達最誇張的一張
 const ART = {};
