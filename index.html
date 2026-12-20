@@ -82,7 +82,7 @@
      .spirit-art 是可替換的角色佔位圖；正式素材可使用透明 PNG 或 WebP。 */
   .ensemble {
     position:absolute; inset:0; z-index:10; pointer-events:none;
-    font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;
+    font-family:"Chiron GoRound TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
     image-rendering:auto;
   }
   .spirit {
@@ -137,7 +137,7 @@
 
 
   .stage { width:min(100vw,200vh);height:min(100vh,56.25vw);aspect-ratio:auto;container-type:size;--paper:#fff0ce;--light-gold:#e6bd74; }
-  .teaching {position:absolute;inset:0;z-index:21;text-align:center;color:var(--paper);font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;image-rendering:auto;pointer-events:none;}
+  .teaching {position:absolute;inset:0;z-index:21;text-align:center;color:var(--paper);font-family:"Chiron GoRound TC","Noto Sans TC","Microsoft JhengHei",sans-serif;image-rendering:auto;pointer-events:none;}
   .teaching header {position:absolute;left:12%;right:12%;top:12%;text-shadow:0 2px 14px #080912; }
   .teaching h1 {font-size:3.55cqw;line-height:1.16;margin:0;letter-spacing:.05em;font-weight:800;}
   .brief {font-size:1.85cqw;line-height:1.3;margin:1cqh 0 0;color:#f3e1bd;letter-spacing:.04em;}
@@ -180,7 +180,7 @@
   .teaching {transition:opacity .36s ease;}
   .stage.transitioning .teaching {opacity:0;visibility:hidden;}
   .intermission {position:absolute;inset:0;z-index:25;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;text-align:center;color:var(--paper);
+    font-family:"Chiron GoRound TC","Noto Sans TC","Microsoft JhengHei",sans-serif;text-align:center;color:var(--paper);
     opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s ease,visibility .35s ease;
     background:radial-gradient(ellipse at 50% 47%,rgba(10,3,9,.55),transparent 67%);
     image-rendering:auto;text-shadow:0 4px 22px #100711;}
@@ -299,7 +299,7 @@
   .recruit-ui {
     position:absolute; z-index:21; inset:0; display:flex; flex-direction:column;
     align-items:center; text-align:center; color:var(--paper);
-    font-family:"Noto Serif TC","Songti TC","PMingLiU","Microsoft JhengHei",serif;
+    font-family:"Huninn","Chiron GoRound TC","Microsoft JhengHei",sans-serif;
     image-rendering:auto;
     transition:opacity .45s, transform .65s;
   }
@@ -313,7 +313,7 @@
     color:#fff2d5;
   }
   .subtitle {
-    font-family:Georgia,"Times New Roman",serif;
+    font-family:"Huninn","Chiron GoRound TC","Microsoft JhengHei",sans-serif;
     font-size:2.05cqw; font-weight:500; letter-spacing:.28em; text-indent:.28em;
     color:var(--light-gold); margin:1.2cqh 0 0;
   }
@@ -323,14 +323,14 @@
   }
   .invitation {
     position:absolute; top:51%; left:13%; right:13%; margin:0;
-    font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;
+    font-family:"Chiron GoRound TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
     font-size:2.65cqw; font-weight:600; letter-spacing:.06em;
     color:#f5e4bf; text-shadow:0 2px 12px #080912;
   }
   .recruit-action {
     position:absolute; top:65%; display:flex; flex-direction:column; align-items:center; gap:1.7cqh;
     width: min(54cqw, 760px);
-    font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;
+    font-family:"Chiron GoRound TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
   }
   .start-button {
     --border: #eac47d;
@@ -355,7 +355,7 @@
     opacity:0; visibility:hidden; transform:translateY(12px);
     transition:opacity .6s .22s,transform .6s .22s,visibility .6s;
     color:var(--paper); pointer-events:none;
-    font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;
+    font-family:"Chiron GoRound TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
     text-shadow:0 3px 20px #080912;
   }
   .arrival strong { font-size:5.6cqw; letter-spacing:.08em; }
@@ -397,7 +397,7 @@
   .lesson-intermission {
     position:absolute;inset:0;z-index:25;display:flex;flex-direction:column;
     align-items:center;justify-content:center;text-align:center;padding:0 10%;
-    font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;color:var(--paper);
+    font-family:"Chiron GoRound TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:var(--paper);
     background:radial-gradient(ellipse at 50% 47%,rgba(10,3,9,.55),transparent 67%);
     opacity:0;visibility:hidden;pointer-events:none;transition:opacity .8s ease,visibility .8s ease;
     text-shadow:0 3px 18px #100711;image-rendering:auto;
@@ -446,7 +446,7 @@
     font-size:min(1.65cqw,3.05cqh);overflow-wrap:anywhere;text-wrap:balance;
   }
   /* 固定 HUD：角落分數與時間、上方中央單一優先處理指令。 */
-  .play-ui {position:absolute;inset:0;z-index:21;pointer-events:none;color:var(--paper);font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;image-rendering:auto;}
+  .play-ui {position:absolute;inset:0;z-index:21;pointer-events:none;color:var(--paper);font-family:"Chiron GoRound TC","Noto Sans TC","Microsoft JhengHei",sans-serif;image-rendering:auto;}
   .metric {position:absolute;top:7%;display:flex;align-items:baseline;gap:.8cqw;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 2px 9px #080912;}
   .metric.score {left:4.6%;}
   .metric.time {right:4.6%;}
@@ -510,7 +510,7 @@
     text-shadow:0 2px 7px #080912;opacity:0;visibility:hidden;transition:opacity .25s;white-space:nowrap;}
   .stage.breaking .conduct-cue {opacity:1;visibility:visible;}
   .intro-card {position:absolute;z-index:24;inset:0;background:#08081270;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1.75cqh;
-    text-align:center;color:var(--paper);font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;padding:8%;transition:opacity .25s;}
+    text-align:center;color:var(--paper);font-family:"Chiron GoRound TC","Noto Sans TC","Microsoft JhengHei",sans-serif;padding:8%;transition:opacity .25s;}
   .intro-card[hidden] {display:none;}
   .intro-card h1 {font-size:min(4.3cqw,8cqh);font-weight:800;line-height:1.2;margin:0;letter-spacing:.06em;}
   .intro-card p {font-size:min(1.8cqw,3.3cqh);line-height:1.5;margin:0;color:#f3e0bd;max-width:85%;}
@@ -521,7 +521,7 @@
 
   /* 依正式遊玩示意圖建立固定比例；與完整試奏版共用舞台與字體規格。 */
   .play-ui {
-    font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;
+    font-family:"Chiron GoRound TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
     color:#fff0ce;
   }
   .metric {top:7.8%;gap:.85cqw;line-height:1;}
@@ -638,7 +638,7 @@
 .ending-screen,.ranking-screen {
   position:absolute;inset:0;pointer-events:none;opacity:0;visibility:hidden;
   transition:opacity .65s ease,visibility .65s ease;color:var(--paper);
-  font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;
+  font-family:"Chiron GoRound TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
   text-align:center;text-shadow:0 3px 13px #080912;image-rendering:auto;
 }
 .ending-screen {z-index:21;}
@@ -654,7 +654,7 @@
 .result-lockup h1 {font-size:min(3.05cqw,5.8cqh);line-height:1.16;letter-spacing:.09em;font-weight:750;margin:0;}
 .result-score {display:flex;align-items:baseline;justify-content:center;gap:.8cqw;line-height:.95;color:#f6d48a;white-space:nowrap;}
 .result-score strong {
-  font-family:Georgia,"Times New Roman",serif;font-size:min(8.1cqw,15.3cqh);font-weight:700;font-style:italic;
+  font-family:"Huninn","Chiron GoRound TC","Microsoft JhengHei",sans-serif;font-size:min(8.1cqw,15.3cqh);font-weight:700;font-style:italic;
   font-variant-numeric:lining-nums tabular-nums;color:#ffe09a;
   text-shadow:0 .1cqh 0 #a86b2c,0 0 1.3cqw #d9a44673;
 }
@@ -682,7 +682,7 @@
 }
 .rank-table td:nth-child(2),.rank-table th:nth-child(2) {text-align:left;padding-left:1.7cqw;}
 .rank-table td:last-child,.rank-table th:last-child {text-align:right;padding-right:2cqw;}
-.rank-table td:first-child {font-family:Georgia,serif;font-size:min(2.15cqw,4.2cqh);color:#ecce96;}
+.rank-table td:first-child {font-family:"Huninn","Chiron GoRound TC","Microsoft JhengHei",sans-serif;font-size:min(2.15cqw,4.2cqh);color:#ecce96;}
 .rank-table td:last-child {font-size:min(2cqw,3.9cqh);font-weight:750;}
 .rank-table tr:first-child td {color:#ffe2a3;}
 .rank-table tr.current td {
@@ -717,7 +717,7 @@
 
 
 /* ===== 互動引擎附加（攝影機、手繪角色）===== */
-#camStart{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#05060df2;color:#fff0ce;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;text-align:center}
+#camStart{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#05060df2;color:#fff0ce;font-family:"Chiron GoRound TC","Noto Sans TC","Microsoft JhengHei",sans-serif;text-align:center}
 #camStart h1{margin:0;font-size:32px;letter-spacing:.1em}
 #camStart p{margin:0;opacity:.75}
 #camStart button{font:inherit;font-size:18px;padding:12px 28px;border-radius:999px;border:1px solid #d7b66b;background:#521f32;color:#fff0ce;cursor:pointer}
@@ -732,6 +732,313 @@
 .spirit.has-art.needs-correction .art-img{filter:drop-shadow(0 0 .6cqw #f3c471) drop-shadow(0 0 1.8cqw #f6bd648a)}
 .spirit.has-art.queued .art-img{filter:drop-shadow(0 0 .35cqw #e3b86a)}
 .spirit.has-art.just-corrected .art-img,.spirit.has-art.recover .art-img{filter:drop-shadow(0 0 .6cqw #a6f4c0) drop-shadow(0 0 1.6cqw #a6f4c085)}
+
+  .hd-bg {
+    /* === 可自訂色彩主題 === */
+    --bg-outer: #24120d;
+    --wall-dark: #3d2118;
+    --wall-mid: #5d3627;
+    --wall-warm: #845139;
+    --ink: #381e15;
+    --silhouette: #1a0f0b;
+
+    /* 木質地板 */
+    --floor-light: #f4dca9;
+    --floor-mid: #dda96e;
+    --floor-dark: #b67e49;
+
+    /* 紅色劇院布簾 */
+    --curtain-deep: #431016;
+    --curtain-wine: #6a1c22;
+    --curtain-crimson: #942a2e;
+    --curtain-brick: #b84239;
+    --curtain-highlight: #cc5f4e;
+
+    /* 聚光燈暖色 */
+    --light-cream: #fffbe4;
+    --light-gold: #fbe090;
+    --light-amber: #eeb85c;
+
+    /* === 動畫週期參數（便於後續微調） === */
+    --dur-spotlight: 7.5s;
+    --dur-curtain-l: 11s;
+    --dur-curtain-r: 12.5s;
+    --dur-conduct: 5.6s;
+  }
+
+  /* 固定 16:9 比例並隨視窗自適應縮放 */
+  .hd-bg {position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:var(--wall-dark);}
+
+  .hd-bg .stage-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    user-select: none;
+  }
+
+  /* 紙張顆粒覆蓋層（強化手繪繪本水彩質感） */
+  .hd-bg .paper-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+    opacity: 0.22;
+    mix-blend-mode: soft-light;
+    background-image:
+      radial-gradient(rgba(255, 240, 205, 0.42) 0.7px, transparent 1.1px),
+      radial-gradient(rgba(78, 42, 26, 0.26) 0.9px, transparent 1.4px),
+      radial-gradient(rgba(255, 224, 170, 0.2) 1.2px, transparent 1.8px);
+    background-size: 9px 9px, 15px 15px, 23px 23px;
+    background-position: 0 0, 4px 7px, 11px 3px;
+  }
+
+  /* 柔和的繪本暖色暗角（不壓暗中央舞台） */
+  .hd-bg .warm-vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 6;
+    background: radial-gradient(
+      ellipse 80% 74% at 50% 48%,
+      transparent 50%,
+      rgba(52, 24, 16, 0.12) 78%,
+      rgba(32, 13, 9, 0.32) 100%
+    );
+  }
+
+  /* === 1. 聚光燈呼吸動畫 === */
+  .hd-bg .spotlight-beam-group {
+    transform-origin: 960px -40px;
+    animation: hd-beam-breathe var(--dur-spotlight) ease-in-out infinite;
+    will-change: opacity, transform;
+  }
+
+  .hd-bg .spotlight-pool {
+    transform-origin: 960px 725px;
+    animation: hd-pool-breathe var(--dur-spotlight) ease-in-out infinite;
+    will-change: opacity, transform;
+  }
+
+  .hd-bg .spotlight-halo {
+    transform-origin: 960px 585px;
+    animation: hd-halo-breathe calc(var(--dur-spotlight) * 1.15) ease-in-out infinite;
+    will-change: opacity, transform;
+  }
+
+  @keyframes hd-beam-breathe {
+    0%, 100% {
+      opacity: 0.87;
+      transform: scaleX(0.985) rotate(-0.3deg);
+    }
+    50% {
+      opacity: 1;
+      transform: scaleX(1.02) rotate(0.3deg);
+    }
+  }
+
+  @keyframes hd-pool-breathe {
+    0%, 100% {
+      opacity: 0.84;
+      transform: scale(0.975);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.03);
+    }
+  }
+
+  @keyframes hd-halo-breathe {
+    0%, 100% {
+      opacity: 0.8;
+      transform: scale(0.96);
+    }
+    50% {
+      opacity: 0.98;
+      transform: scale(1.04);
+    }
+  }
+
+  /* === 2. 左右紅色布簾輕微循環擺動 === */
+  .hd-bg .curtain-left {
+    transform-origin: 0px 0px;
+    animation: hd-curtain-sway-left var(--dur-curtain-l) ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .hd-bg .curtain-right {
+    transform-origin: 1920px 0px;
+    animation: hd-curtain-sway-right var(--dur-curtain-r) ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .hd-bg .curtain-valance {
+    transform-origin: 960px 0px;
+    animation: hd-valance-breathe 13s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  @keyframes hd-curtain-sway-left {
+    0%, 100% {
+      transform: skewX(0deg) translateX(0px);
+    }
+    50% {
+      transform: skewX(0.55deg) translateX(5px);
+    }
+  }
+
+  @keyframes hd-curtain-sway-right {
+    0%, 100% {
+      transform: skewX(0deg) translateX(0px);
+    }
+    50% {
+      transform: skewX(-0.55deg) translateX(-5px);
+    }
+  }
+
+  @keyframes hd-valance-breathe {
+    0%, 100% {
+      transform: translateY(0px);
+    }
+    50% {
+      transform: translateY(3px);
+    }
+  }
+
+  /* === 3. 指揮家極小幅度自然指揮動作 === */
+  .hd-bg .conductor-upper {
+    transform-origin: 960px 1080px;
+    animation: hd-conductor-sway var(--dur-conduct) ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .hd-bg .conductor-arm-left {
+    transform-origin: 924px 1012px;
+    animation: hd-arm-left-conduct var(--dur-conduct) ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .hd-bg .conductor-arm-right {
+    transform-origin: 996px 1012px;
+    animation: hd-arm-right-conduct calc(var(--dur-conduct) * 0.88) ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .hd-bg .conductor-head {
+    transform-origin: 960px 992px;
+    animation: hd-head-tilt calc(var(--dur-conduct) * 1.28) ease-in-out infinite;
+    will-change: transform;
+  }
+
+  @keyframes hd-conductor-sway {
+    0%, 100% {
+      transform: rotate(-0.45deg) translateY(0px);
+    }
+    50% {
+      transform: rotate(0.45deg) translateY(-3px);
+    }
+  }
+
+  @keyframes hd-arm-left-conduct {
+    0%, 100% {
+      transform: rotate(-1.8deg);
+    }
+    50% {
+      transform: rotate(3.2deg);
+    }
+  }
+
+  @keyframes hd-arm-right-conduct {
+    0%, 100% {
+      transform: rotate(1.8deg);
+    }
+    40% {
+      transform: rotate(-3deg);
+    }
+    72% {
+      transform: rotate(0.6deg);
+    }
+  }
+
+  @keyframes hd-head-tilt {
+    0%, 100% {
+      transform: rotate(-0.7deg);
+    }
+    50% {
+      transform: rotate(0.85deg);
+    }
+  }
+
+  /* === 4. 光束內微塵粒子緩慢漂浮 === */
+  .hd-bg .dust-particle {
+    opacity: 0;
+    animation: hd-dust-drift var(--p-dur, 12s) ease-in-out var(--p-delay, 0s) infinite;
+    will-change: transform, opacity;
+  }
+
+  @keyframes hd-dust-drift {
+    0% {
+      opacity: 0;
+      transform: translate(0px, 0px) scale(0.85);
+    }
+    18% {
+      opacity: var(--p-alpha, 0.55);
+    }
+    50% {
+      opacity: calc(var(--p-alpha, 0.55) * 0.8);
+      transform: translate(var(--p-dx1, 14px), var(--p-dy1, -34px)) scale(1.05);
+    }
+    82% {
+      opacity: calc(var(--p-alpha, 0.55) * 0.45);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(var(--p-dx2, -10px), var(--p-dy2, -72px)) scale(0.78);
+    }
+  }
+
+  /* 無障礙：尊重系統減少動態設定 */
+  @media (prefers-reduced-motion: reduce) {
+    .hd-bg .spotlight-beam-group,
+    .hd-bg .spotlight-pool,
+    .hd-bg .spotlight-halo,
+    .hd-bg .curtain-left,
+    .hd-bg .curtain-right,
+    .hd-bg .curtain-valance,
+    .hd-bg .conductor-upper,
+    .hd-bg .conductor-arm-left,
+    .hd-bg .conductor-arm-right,
+    .hd-bg .conductor-head,
+    .hd-bg .dust-particle {
+      animation: hd-none !important;
+    }
+
+    .hd-bg .spotlight-beam-group { opacity: 0.94; }
+    .hd-bg .spotlight-pool { opacity: 0.92; }
+    .hd-bg .dust-particle { opacity: 0.35; }
+  }
+
+  /* 接上組員介面：舊背景層隱藏，改用手繪舞台 */
+  #stage > .back-wall, #stage > .arch, #stage > .light-beam, #stage > .spot,
+  #stage > .curtain.left, #stage > .curtain.right, #stage > .valance, #stage > .stage-floor,
+  #stage > .conductor, #stage > .grain, #stage > .dust {display:none !important;}
+  .hd-bg {transition:filter .6s ease;}
+  /* 新布簾比較寬：最外側兩隻精靈往內收 */
+  #stage .spirit[data-role=drum] {--x:21% !important;}
+  #stage .spirit[data-role=voice] {--x:79% !important;}
+  .stage.breaking .hd-bg {filter:brightness(.62) saturate(.75);}
+  .stage.breaking .hd-bg [class^="conductor-"] {animation-play-state:paused;}
+  .hd-bg #layer-conductor {transform-box:view-box;transform-origin:960px 1080px;}
+  .ending-demo.coda-bow .hd-bg #layer-conductor {animation:hd-bow 1.4s ease-in-out both;}
+  @keyframes hd-bow {0%,100%{transform:none}45%,60%{transform:translateY(10px) rotate(0deg) scaleY(.9)}}
+
+
+  /* 字型：主＝昭源圓體 Chiron GoRound TC，副＝粉圓 Huninn（只含遊戲用字的子集，可離線） */
+  @font-face{font-family:"Chiron GoRound TC";src:url(assets/fonts/goround-500.woff2) format("woff2");font-weight:100 650;font-display:block}
+  @font-face{font-family:"Chiron GoRound TC";src:url(assets/fonts/goround-800.woff2) format("woff2");font-weight:651 1000;font-display:block}
+  @font-face{font-family:"Huninn";src:url(assets/fonts/huninn-400.woff2) format("woff2");font-display:block}
+  #heading, .arrival strong, .lesson-intermission h2, .intermission h2, .countdown, .game-start,
+  .role-label, .cue-command, .cue-role, .metric-value, #gameResultTitle, .ending-screen h1, .ending-screen h2,
+  .invitation, .start-button {font-family:"Huninn","Chiron GoRound TC","Microsoft JhengHei",sans-serif !important;}
 </style>
 </head>
 <body>
@@ -741,6 +1048,469 @@
     <feComposite in="SourceGraphic" in2="brandAlpha" operator="in"/>
   </filter></defs></svg>
 <div class="stage intro-phase curtains-closed show-recruitment" aria-label="失控的指揮家，試奏教學舞台" id="stage">
+  <!-- 手繪舞台背景（組員設計） -->
+  <div class="hd-bg" id="hdBg" aria-hidden="true">
+    <svg
+      id="stageSvg"
+      class="stage-svg"
+      viewBox="0 0 1920 1080"
+      width="1920"
+      height="1080"
+      preserveAspectRatio="xMidYMid slice"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <defs>
+        <!-- === 手繪筆觸與水彩質感濾鏡 === -->
+        <filter id="hand-drawn" x="-4%" y="-4%" width="108%" height="108%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="3" seed="7" result="noise" />
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="3.2" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+
+        <filter id="soft-edge" x="-12%" y="-12%" width="124%" height="124%">
+          <feGaussianBlur stdDeviation="22" />
+        </filter>
+
+        <filter id="beam-soft" x="-18%" y="-10%" width="136%" height="125%">
+          <feGaussianBlur stdDeviation="26" />
+        </filter>
+
+        <filter id="pool-soft" x="-20%" y="-25%" width="140%" height="150%">
+          <feGaussianBlur stdDeviation="16" />
+        </filter>
+
+        <filter id="shadow-soft" x="-40%" y="-60%" width="180%" height="220%">
+          <feGaussianBlur stdDeviation="5" />
+        </filter>
+
+        <filter id="dust-glow" x="-120%" y="-120%" width="340%" height="340%">
+          <feGaussianBlur stdDeviation="2.2" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <filter id="paper-texture" x="0%" y="0%" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="4" seed="11" result="grain" />
+          <feColorMatrix
+            type="matrix"
+            values="
+              0 0 0 0 0.94
+              0 0 0 0 0.86
+              0 0 0 0 0.72
+              0 0 0 0.08 0"
+          />
+        </filter>
+
+        <!-- === 背景劇院牆面漸層 === -->
+        <radialGradient id="wall-grad" cx="50%" cy="46%" r="64%">
+          <stop offset="0%" stop-color="#a26b49" />
+          <stop offset="38%" stop-color="#764734" />
+          <stop offset="72%" stop-color="#512d22" />
+          <stop offset="100%" stop-color="#361c14" />
+        </radialGradient>
+
+        <radialGradient id="wall-warm-wash" cx="50%" cy="42%" r="42%">
+          <stop offset="0%" stop-color="#f8d896" stop-opacity="0.48" />
+          <stop offset="55%" stop-color="#cb8d55" stop-opacity="0.2" />
+          <stop offset="100%" stop-color="#6a3a29" stop-opacity="0" />
+        </radialGradient>
+
+        <linearGradient id="wall-arch-shade" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#48271d" stop-opacity="0.48" />
+          <stop offset="65%" stop-color="#6c3f2e" stop-opacity="0.12" />
+          <stop offset="100%" stop-color="#3a1e16" stop-opacity="0.34" />
+        </linearGradient>
+
+        <!-- === 淺色木質舞台地板漸層 === -->
+        <linearGradient id="floor-base" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#e4b77d" />
+          <stop offset="32%" stop-color="#f3d199" />
+          <stop offset="72%" stop-color="#d59f63" />
+          <stop offset="100%" stop-color="#a56d3d" />
+        </linearGradient>
+
+        <radialGradient id="floor-warm-glow" cx="50%" cy="38%" r="54%">
+          <stop offset="0%" stop-color="#fff6d3" stop-opacity="0.72" />
+          <stop offset="48%" stop-color="#f4cb7e" stop-opacity="0.3" />
+          <stop offset="100%" stop-color="#8b5530" stop-opacity="0.22" />
+        </radialGradient>
+
+        <linearGradient id="stage-apron" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#9e6638" />
+          <stop offset="30%" stop-color="#6c3e24" />
+          <stop offset="100%" stop-color="#331a11" />
+        </linearGradient>
+
+        <!-- === 聚光燈漸層 === -->
+        <linearGradient id="beam-outer-grad" x1="50%" y1="0%" x2="50%" y2="100%">
+          <stop offset="0%" stop-color="#fff8d4" stop-opacity="0.68" />
+          <stop offset="40%" stop-color="#fce191" stop-opacity="0.44" />
+          <stop offset="82%" stop-color="#f0bc63" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#e8ac4f" stop-opacity="0" />
+        </linearGradient>
+
+        <linearGradient id="beam-inner-grad" x1="50%" y1="0%" x2="50%" y2="100%">
+          <stop offset="0%" stop-color="#fffdf0" stop-opacity="0.72" />
+          <stop offset="46%" stop-color="#ffeaad" stop-opacity="0.42" />
+          <stop offset="86%" stop-color="#f6cc75" stop-opacity="0.18" />
+          <stop offset="100%" stop-color="#f2bf60" stop-opacity="0" />
+        </linearGradient>
+
+        <radialGradient id="spot-pool-grad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fffce6" stop-opacity="0.92" />
+          <stop offset="40%" stop-color="#fce39e" stop-opacity="0.66" />
+          <stop offset="74%" stop-color="#f0bc65" stop-opacity="0.28" />
+          <stop offset="100%" stop-color="#e6a84c" stop-opacity="0" />
+        </radialGradient>
+
+        <radialGradient id="conductor-halo-grad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff9db" stop-opacity="0.68" />
+          <stop offset="50%" stop-color="#f9d87f" stop-opacity="0.26" />
+          <stop offset="100%" stop-color="#e9ae53" stop-opacity="0" />
+        </radialGradient>
+
+        <!-- === 深紅色劇院布簾漸層 === -->
+        <linearGradient id="curtain-body-l" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#4e1218" />
+          <stop offset="22%" stop-color="#872329" />
+          <stop offset="48%" stop-color="#b23d35" />
+          <stop offset="74%" stop-color="#7c1f25" />
+          <stop offset="100%" stop-color="#4e1218" />
+        </linearGradient>
+
+        <linearGradient id="curtain-body-r" x1="100%" y1="0%" x2="0%" y2="0%">
+          <stop offset="0%" stop-color="#4e1218" />
+          <stop offset="22%" stop-color="#872329" />
+          <stop offset="48%" stop-color="#b23d35" />
+          <stop offset="74%" stop-color="#7c1f25" />
+          <stop offset="100%" stop-color="#4e1218" />
+        </linearGradient>
+
+        <linearGradient id="curtain-fold-highlight" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#d26853" stop-opacity="0.6" />
+          <stop offset="48%" stop-color="#b84239" stop-opacity="0.28" />
+          <stop offset="100%" stop-color="#641920" stop-opacity="0" />
+        </linearGradient>
+
+        <linearGradient id="curtain-fold-shadow" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#2c090e" stop-opacity="0.65" />
+          <stop offset="55%" stop-color="#4a1118" stop-opacity="0.28" />
+          <stop offset="100%" stop-color="#24070b" stop-opacity="0.58" />
+        </linearGradient>
+
+        <linearGradient id="valance-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#471015" />
+          <stop offset="45%" stop-color="#8e262b" />
+          <stop offset="88%" stop-color="#b64037" />
+          <stop offset="100%" stop-color="#5c151c" />
+        </linearGradient>
+
+        <!-- === 指揮家半身剪影漸層（極深暖黑棕） === -->
+        <linearGradient id="conductor-fill" x1="50%" y1="0%" x2="50%" y2="100%">
+          <stop offset="0%" stop-color="#21130e" />
+          <stop offset="55%" stop-color="#170d09" />
+          <stop offset="100%" stop-color="#120906" />
+        </linearGradient>
+
+        <!-- 拉高的舞台木地板區域裁切 -->
+        <clipPath id="floor-clip">
+          <path d="M 110 540 L 1810 540 L 1940 1020 L -20 1020 Z" />
+        </clipPath>
+      </defs>
+
+      <!-- =====================================
+           第 1 層：深暖棕色劇院背景牆（靜止）
+           ===================================== -->
+      <g id="layer-wall">
+        <rect x="0" y="0" width="1920" height="580" fill="url(#wall-grad)" />
+        <rect x="0" y="0" width="1920" height="580" fill="url(#wall-warm-wash)" />
+
+        <!-- 水彩柔和暈染雲斑 -->
+        <ellipse cx="960" cy="300" rx="560" ry="260" fill="#d99f62" opacity="0.12" filter="url(#soft-edge)" />
+        <ellipse cx="520" cy="200" rx="260" ry="180" fill="#3a1c14" opacity="0.22" filter="url(#soft-edge)" />
+        <ellipse cx="1410" cy="210" rx="270" ry="190" fill="#3a1c14" opacity="0.22" filter="url(#soft-edge)" />
+
+        <!-- 簡潔的繪本風拱形劇院壁龕（配合拉高後的舞台比例） -->
+        <g filter="url(#hand-drawn)" opacity="0.72">
+          <path
+            d="M 520 544 L 520 228 Q 520 68 960 68 Q 1400 68 1400 228 L 1400 544"
+            fill="url(#wall-arch-shade)"
+            stroke="#3a1f16"
+            stroke-width="3.5"
+            stroke-linecap="round"
+            opacity="0.78"
+          />
+          <path
+            d="M 552 544 L 552 240 Q 552 98 960 98 Q 1368 98 1368 240 L 1368 544"
+            fill="none"
+            stroke="#c5915b"
+            stroke-width="2"
+            stroke-dasharray="14 8"
+            opacity="0.34"
+          />
+
+          <path d="M 355 540 L 355 128" stroke="#341b13" stroke-width="2.5" opacity="0.55" />
+          <path d="M 1565 540 L 1565 128" stroke="#341b13" stroke-width="2.5" opacity="0.55" />
+          <path d="M 390 540 L 390 165 Q 430 142 495 142" fill="none" stroke="#8f5d3e" stroke-width="1.8" opacity="0.32" />
+          <path d="M 1530 540 L 1530 165 Q 1490 142 1425 142" fill="none" stroke="#8f5d3e" stroke-width="1.8" opacity="0.32" />
+
+          <!-- 低矮溫暖木質護牆板線 -->
+          <rect x="0" y="476" width="1920" height="66" fill="#4f2c1f" opacity="0.5" />
+          <path d="M 120 478 L 1800 478" stroke="#2f1810" stroke-width="3" opacity="0.65" />
+          <path d="M 120 484 L 1800 484" stroke="#c38f57" stroke-width="1.5" opacity="0.3" />
+        </g>
+      </g>
+
+      <!-- =====================================
+           第 2 層：拉高且寬敞的淺色木質舞台地板（靜止）
+           ===================================== -->
+      <g id="layer-floor">
+        <path d="M 110 540 L 1810 540 L 1940 1020 L -20 1020 Z" fill="url(#floor-base)" />
+        <path d="M 110 540 L 1810 540 L 1940 1020 L -20 1020 Z" fill="url(#floor-warm-glow)" />
+
+        <!-- 由 JavaScript 繪製自然透視木板與手繪木紋 -->
+        <g id="wood-planks" clip-path="url(#floor-clip)" filter="url(#hand-drawn)"></g>
+
+        <!-- 後牆與地板交界柔和陰影 -->
+        <path d="M 110 538 L 1810 538 L 1810 572 L 110 572 Z" fill="#49271b" opacity="0.28" filter="url(#soft-edge)" />
+        <path d="M 110 540 Q 960 536 1810 540" fill="none" stroke="#422217" stroke-width="3.5" opacity="0.62" filter="url(#hand-drawn)" />
+
+        <!-- 舞台前緣低矮厚實木邊 -->
+        <path d="M 0 1012 Q 960 1002 1920 1012 L 1920 1080 L 0 1080 Z" fill="url(#stage-apron)" />
+        <path d="M 0 1012 Q 960 1002 1920 1012" fill="none" stroke="#f5d59c" stroke-width="3" opacity="0.45" />
+        <path d="M 0 1016 Q 960 1006 1920 1016" fill="none" stroke="#361c14" stroke-width="3.2" opacity="0.7" />
+      </g>
+
+      <!-- =====================================
+           第 3 層：暖黃色聚光燈（緩慢呼吸）
+           ===================================== -->
+      <g id="layer-spotlight">
+        <!-- 指揮家背後的柔和光暈（拉出對比層次） -->
+        <ellipse
+          class="spotlight-halo"
+          cx="960"
+          cy="585"
+          rx="360"
+          ry="265"
+          fill="url(#conductor-halo-grad)"
+          filter="url(#soft-edge)"
+        />
+
+        <!-- 梯形光柱（由上往下自然擴散，邊緣柔和） -->
+        <g class="spotlight-beam-group">
+          <polygon
+            points="842,-20 1078,-20 1445,792 475,792"
+            fill="url(#beam-outer-grad)"
+            filter="url(#beam-soft)"
+          />
+          <polygon
+            points="884,-20 1036,-20 1295,776 625,776"
+            fill="url(#beam-inner-grad)"
+            filter="url(#pool-soft)"
+          />
+        </g>
+
+        <!-- 舞台中央明亮橢圓形受光區 -->
+        <ellipse
+          class="spotlight-pool"
+          cx="960"
+          cy="725"
+          rx="455"
+          ry="122"
+          fill="url(#spot-pool-grad)"
+          filter="url(#pool-soft)"
+        />
+      </g>
+
+      <!-- =====================================
+           第 4 層：光束中的微小灰塵粒子（JS 生成）
+           ===================================== -->
+      <g id="layer-dust" aria-hidden="true"></g>
+
+      <!-- =====================================
+           第 5 層：可愛大頭小身中央半身指揮家剪影（貼齊畫面下方正中央）
+           ===================================== -->
+      <g id="layer-conductor">
+        <g class="conductor-upper" fill="url(#conductor-fill)">
+          <!-- 左手：從小巧肩膀自然向上張開 -->
+          <g class="conductor-arm-left">
+            <path
+              d="M 928 1006
+                 Q 894 988 854 950
+                 L 844 962
+                 Q 880 1004 922 1028 Z"
+            />
+            <!-- 圓形小拳頭 -->
+            <circle cx="847" cy="954" r="10" />
+          </g>
+
+          <!-- 右手：高舉指揮棒 -->
+          <g class="conductor-arm-right">
+            <path
+              d="M 992 1006
+                 Q 1026 982 1064 934
+                 L 1076 944
+                 Q 1040 996 998 1028 Z"
+            />
+            <!-- 握棒小手 -->
+            <circle cx="1072" cy="935" r="9.5" />
+            <!-- 纖細俐落的指揮棒 -->
+            <path
+              d="M 1076 930 L 1134 852"
+              stroke="#1a0f0b"
+              stroke-width="3.2"
+              stroke-linecap="round"
+            />
+            <path
+              d="M 1077 929 L 1134 852"
+              stroke="#f9e3a8"
+              stroke-width="1"
+              stroke-linecap="round"
+              opacity="0.58"
+            />
+          </g>
+
+          <!-- 小巧可愛的上半身（貼齊畫面底邊 y=1080，不出現雙腿） -->
+          <path
+            d="M 918 1084
+               C 920 1054 922 1030 921 1014
+               C 920 1002 930 994 960 994
+               C 990 994 1000 1002 999 1014
+               C 998 1030 1000 1054 1002 1084 Z"
+          />
+
+          <!-- 大頭（圓潤繪本頭身比，含微翹髮絲輪廓） -->
+          <g class="conductor-head">
+            <path d="M 951 998 L 952 982 L 968 982 L 969 998 Z" />
+            <ellipse cx="960" cy="944" rx="45" ry="47" />
+            <path
+              d="M 915 942
+                 Q 913 902 946 894
+                 Q 976 887 996 908
+                 Q 1009 924 1004 944
+                 Q 998 920 976 910
+                 Q 944 902 919 942 Z"
+            />
+
+          </g>
+        </g>
+      </g>
+
+      <!-- =====================================
+           第 6 層：左右深紅色劇院布簾（框住舞台）
+           ===================================== -->
+      <g id="layer-curtains" filter="url(#hand-drawn)">
+        <!-- 左側紅色布簾（貼齊左緣，從上延伸至下） -->
+        <g class="curtain-left">
+          <path
+            d="M -24 -18
+               L 356 -18
+               Q 346 210 318 410
+               Q 288 615 268 790
+               Q 255 925 278 1098
+               L -24 1098 Z"
+            fill="url(#curtain-body-l)"
+            stroke="#341211"
+            stroke-width="4.5"
+            stroke-linejoin="round"
+          />
+
+          <path d="M 48 -18 Q 74 360 58 1098 L 96 1098 Q 112 360 88 -18 Z" fill="url(#curtain-fold-highlight)" />
+          <path d="M 122 -18 Q 134 390 108 1098 L 146 1098 Q 170 390 156 -18 Z" fill="url(#curtain-fold-shadow)" />
+          <path d="M 176 -18 Q 198 370 166 1098 L 204 1098 Q 236 370 218 -18 Z" fill="url(#curtain-fold-highlight)" />
+          <path d="M 248 -18 Q 252 380 210 1098 L 242 1098 Q 284 395 288 -18 Z" fill="url(#curtain-fold-shadow)" />
+          <path d="M 296 -18 Q 296 310 256 760 Q 242 925 256 1098 L 278 1098 Q 256 910 272 750 Q 320 340 342 -18 Z" fill="url(#curtain-fold-highlight)" opacity="0.72" />
+
+          <path d="M 62 30 Q 82 420 68 1060" fill="none" stroke="#3b1212" stroke-width="2.2" opacity="0.48" />
+          <path d="M 134 10 Q 146 430 118 1060" fill="none" stroke="#3b1212" stroke-width="2.4" opacity="0.52" />
+          <path d="M 206 20 Q 220 420 182 1050" fill="none" stroke="#3b1212" stroke-width="2.2" opacity="0.48" />
+          <path d="M 284 20 Q 272 370 232 980" fill="none" stroke="#3b1212" stroke-width="2.5" opacity="0.52" />
+
+          <path
+            d="M 356 -18 Q 346 210 318 410 Q 288 615 268 790 Q 255 925 278 1098"
+            fill="none"
+            stroke="#e09c66"
+            stroke-width="2.4"
+            opacity="0.34"
+          />
+        </g>
+
+        <!-- 右側紅色布簾（貼齊右緣，從上延伸至下） -->
+        <g class="curtain-right">
+          <path
+            d="M 1944 -18
+               L 1564 -18
+               Q 1574 210 1602 410
+               Q 1632 615 1652 790
+               Q 1665 925 1642 1098
+               L 1944 1098 Z"
+            fill="url(#curtain-body-r)"
+            stroke="#341211"
+            stroke-width="4.5"
+            stroke-linejoin="round"
+          />
+
+          <path d="M 1872 -18 Q 1846 360 1862 1098 L 1824 1098 Q 1808 360 1832 -18 Z" fill="url(#curtain-fold-highlight)" />
+          <path d="M 1798 -18 Q 1786 390 1812 1098 L 1774 1098 Q 1750 390 1764 -18 Z" fill="url(#curtain-fold-shadow)" />
+          <path d="M 1744 -18 Q 1722 370 1754 1098 L 1716 1098 Q 1684 370 1702 -18 Z" fill="url(#curtain-fold-highlight)" />
+          <path d="M 1672 -18 Q 1668 380 1710 1098 L 1678 1098 Q 1636 395 1632 -18 Z" fill="url(#curtain-fold-shadow)" />
+          <path d="M 1624 -18 Q 1624 310 1664 760 Q 1678 925 1664 1098 L 1642 1098 Q 1664 910 1648 750 Q 1600 340 1578 -18 Z" fill="url(#curtain-fold-highlight)" opacity="0.72" />
+
+          <path d="M 1858 30 Q 1838 420 1852 1060" fill="none" stroke="#3b1212" stroke-width="2.2" opacity="0.48" />
+          <path d="M 1786 10 Q 1774 430 1802 1060" fill="none" stroke="#3b1212" stroke-width="2.4" opacity="0.52" />
+          <path d="M 1714 20 Q 1700 420 1738 1050" fill="none" stroke="#3b1212" stroke-width="2.2" opacity="0.48" />
+          <path d="M 1636 20 Q 1648 370 1688 980" fill="none" stroke="#3b1212" stroke-width="2.5" opacity="0.52" />
+
+          <path
+            d="M 1564 -18 Q 1574 210 1602 410 Q 1632 615 1652 790 Q 1665 925 1642 1098"
+            fill="none"
+            stroke="#e09c66"
+            stroke-width="2.4"
+            opacity="0.34"
+          />
+        </g>
+
+        <!-- 上緣收斂簡潔的垂簾（讓左右布簾自然銜接） -->
+        <g class="curtain-valance">
+          <path
+            d="M -24 -16 L 1944 -16 L 1944 74
+               Q 1780 124 1620 76
+               Q 1440 116 1260 66
+               Q 1110 92 960 54
+               Q 810 92 660 66
+               Q 480 116 300 76
+               Q 140 124 -24 74 Z"
+            fill="url(#valance-grad)"
+            stroke="#341211"
+            stroke-width="4"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M 60 68 Q 160 100 280 68
+               M 330 68 Q 480 98 638 60
+               M 686 58 Q 818 82 940 50
+               M 980 50 Q 1102 82 1234 58
+               M 1282 60 Q 1440 98 1590 68
+               M 1640 68 Q 1760 100 1860 68"
+            fill="none"
+            stroke="#d4725a"
+            stroke-width="2"
+            opacity="0.4"
+            stroke-linecap="round"
+          />
+        </g>
+      </g>
+
+      <!-- =====================================
+           第 7 層：全畫面柔和紙張顆粒紋理
+           ===================================== -->
+      <rect x="0" y="0" width="1920" height="1080" filter="url(#paper-texture)" pointer-events="none" />
+    </svg>
+
+    <div class="paper-overlay" aria-hidden="true"></div>
+    <div class="warm-vignette" aria-hidden="true"></div>
+  </div>
   <div class="back-wall"></div><div class="arch"></div>
   <div class="light-beam"></div><div class="spot"></div>
   <div class="curtain left"></div><div class="curtain right"></div><div class="valance"></div>
@@ -1535,6 +2305,146 @@
 <video id="camVideo" playsinline muted style="display:none"></video>
 <div id="engineDebug"></div>
 <!-- 互動引擎：骨架追蹤、手勢判定、音樂、手繪角色（接上面組員介面的 API） -->
+<script>
+    /**
+     * 奇幻交響樂舞台動態背景｜模組化場景生成器
+     * 可依需求調整 CONFIG 內的粒子數量或木紋細節。
+     */
+    (function initSymphonyStage() {
+      'use strict';
+
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+
+      const CONFIG = {
+        dustCount: 44,
+        dustSeed: 42,
+        plankRows: 12,
+      };
+
+      function createRng(seed) {
+        let state = seed >>> 0;
+        return () => {
+          state = (state * 1664525 + 1013904223) >>> 0;
+          return state / 4294967296;
+        };
+      }
+
+      function svgEl(tag, attrs = {}) {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [key, value] of Object.entries(attrs)) {
+          el.setAttribute(key, value);
+        }
+        return el;
+      }
+
+      /* 1. 繪製拉高且寬敞的淺色木質舞台地板（透視木板縫 + 柔和木紋） */
+      function renderWoodFloor() {
+        const container = document.getElementById('wood-planks');
+        if (!container) return;
+
+        const rand = createRng(108);
+        const topY = 540;
+        const bottomY = 1016;
+        const vanishX = 960;
+        const vanishY = 120;
+
+        for (let i = 1; i < CONFIG.plankRows; i++) {
+          const t = Math.pow(i / CONFIG.plankRows, 1.38);
+          const y = topY + (bottomY - topY) * t;
+          const curve = (rand() - 0.5) * 3.5;
+          container.appendChild(
+            svgEl('path', {
+              d: `M 0 ${y.toFixed(1)} Q 960 ${(y + curve).toFixed(1)} 1920 ${y.toFixed(1)}`,
+              fill: 'none',
+              stroke: '#8b5732',
+              'stroke-width': (1.2 + t * 1.4).toFixed(2),
+              opacity: (0.28 + t * 0.22).toFixed(2),
+            })
+          );
+        }
+
+        const cols = 16;
+        for (let c = -cols / 2; c <= cols / 2; c++) {
+          const bx = vanishX + c * 145;
+          const slope = (bx - vanishX) / (bottomY - vanishY);
+          const tx = vanishX + slope * (topY - vanishY);
+
+          container.appendChild(
+            svgEl('path', {
+              d: `M ${tx.toFixed(1)} ${topY} Q ${((tx + bx) / 2 + (rand() - 0.5) * 8).toFixed(1)} ${((topY + bottomY) / 2).toFixed(1)} ${bx.toFixed(1)} ${bottomY}`,
+              fill: 'none',
+              stroke: '#7e4d2c',
+              'stroke-width': '1.6',
+              opacity: '0.26',
+            })
+          );
+        }
+
+        for (let g = 0; g < 32; g++) {
+          const y = topY + 24 + rand() * (bottomY - topY - 48);
+          const x = 180 + rand() * 1560;
+          const w = 90 + rand() * 170;
+          const h = 3 + rand() * 6;
+          container.appendChild(
+            svgEl('path', {
+              d: `M ${x.toFixed(1)} ${y.toFixed(1)} Q ${(x + w * 0.5).toFixed(1)} ${(y - h).toFixed(1)} ${(x + w).toFixed(1)} ${(y + h * 0.2).toFixed(1)}`,
+              fill: 'none',
+              stroke: g % 2 === 0 ? '#a9703f' : '#fff0c9',
+              'stroke-width': (1 + rand() * 1.4).toFixed(2),
+              opacity: (0.14 + rand() * 0.14).toFixed(2),
+              'stroke-linecap': 'round',
+            })
+          );
+        }
+      }
+
+      /* 2. 繪製聚光燈內的微小暖色灰塵粒子 */
+      function renderDustParticles() {
+        const container = document.getElementById('layer-dust');
+        if (!container) return;
+
+        const rand = createRng(CONFIG.dustSeed);
+
+        for (let i = 0; i < CONFIG.dustCount; i++) {
+          const y = 70 + rand() * 650;
+          const progress = y / 760;
+          const halfSpread = 120 + progress * 340;
+          const x = 960 + (rand() * 2 - 1) * halfSpread;
+
+          const r = 1.6 + rand() * 3.1;
+          const alpha = 0.28 + rand() * 0.42;
+          const dur = 10 + rand() * 10;
+          const delay = -(rand() * dur);
+          const dx1 = (rand() * 2 - 1) * 24;
+          const dy1 = -(20 + rand() * 32);
+          const dx2 = (rand() * 2 - 1) * 32;
+          const dy2 = -(48 + rand() * 54);
+
+          const circle = svgEl('circle', {
+            cx: x.toFixed(1),
+            cy: y.toFixed(1),
+            r: r.toFixed(2),
+            fill: i % 3 === 0 ? '#fffbe2' : '#fbe090',
+            class: 'dust-particle',
+            filter: r > 3.1 ? 'url(#dust-glow)' : '',
+          });
+
+          circle.style.setProperty('--p-alpha', alpha.toFixed(2));
+          circle.style.setProperty('--p-dur', `${dur.toFixed(2)}s`);
+          circle.style.setProperty('--p-delay', `${delay.toFixed(2)}s`);
+          circle.style.setProperty('--p-dx1', `${dx1.toFixed(1)}px`);
+          circle.style.setProperty('--p-dy1', `${dy1.toFixed(1)}px`);
+          circle.style.setProperty('--p-dx2', `${dx2.toFixed(1)}px`);
+          circle.style.setProperty('--p-dy2', `${dy2.toFixed(1)}px`);
+
+          container.appendChild(circle);
+        }
+      }
+
+      renderWoodFloor();
+      renderDustParticles();
+    })();
+  </script>
 <script type="module" src="engine.js"></script>
 </body>
 </html>

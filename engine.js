@@ -111,10 +111,14 @@ new MutationObserver(() => { const now = stage.classList.contains('corrected-onc
 // ------------------------------------------------------------
 //  手繪角色圖（載入時自動去背），對應組員介面的精靈
 // ------------------------------------------------------------
-const ART_FILES = {
-  drum: { calm: 'fire_calm.webp', happy: 'fire_happy.webp', wild1: 'fire_angry1.webp', wild2: 'fire_angry2.jpg', wild3: 'fire_angry3.webp' },
-  bass: { calm: 'water_calm.webp', happy: 'water_happy.webp', wild1: 'water_slow1.webp', wild2: 'water_slow2.webp', wild3: 'water_slow3.webp' },
+const ART_FILES = { // calm 待機、happy 演奏中、wild 失控（依時間逐級變誇張）
+  drum: { calm: 'fire_calm.webp', happy: 'fire_happy.webp', wild: ['fire_angry1.webp', 'fire_angry2.jpg', 'fire_angry3.webp'] },
+  bass: { calm: 'water_calm.webp', happy: 'water_happy.webp', wild: ['water_slow1.webp', 'water_slow2.webp', 'water_slow3.webp'] },
+  xylophone: { calm: 'crystal_calm.webp', happy: 'crystal_happy.webp', wild: ['crystal_wild1.webp', 'crystal_wild2.webp', 'crystal_wild3.webp'] },
+  synth: { calm: 'soil_calm.webp', wild: ['soil_wild1.webp', 'soil_wild2.webp', 'soil_wild3.webp', 'soil_wild4.webp'] },
+  voice: { calm: 'plant_calm.webp', wild: ['plant_wild1.webp', 'plant_wild2.webp', 'plant_wild3.webp', 'plant_wild4.webp'] },
 };
+const WILD_TOTAL = 4.5; // 失控幾秒後到達最誇張的一張
 const ART = {};
 function cutout(src) {
   return new Promise(res => {
@@ -128,7 +132,11 @@ function cutout(src) {
       const at = i => [p[i * 4], p[i * 4 + 1], p[i * 4 + 2]];
       const cs = [at(0), at(w - 1), at((h - 1) * w), at(h * w - 1)];
       const bg = [0, 1, 2].map(k => cs.reduce((s, v) => s + v[k], 0) / 4);
-      const dist = i => Math.hypot(p[i * 4] - bg[0], p[i * 4 + 1] - bg[1], p[i * 4 + 2] - bg[2]);
+      const dist = i => {
+        const r = p[i * 4], g = p[i * 4 + 1], b = p[i * 4 + 2];
+        if (Math.max(r, g, b) - Math.min(r, g, b) < 14 && Math.min(r, g, b) > 175) return 0; // 白、淺灰、棋盤格
+        return Math.hypot(r - bg[0], g - bg[1], b - bg[2]);
+      };
       const seen = new Uint8Array(w * h), st = [];
       for (let i = 0; i < w; i++) st.push(i, (h - 1) * w + i);
       for (let j = 0; j < h; j++) st.push(j * w, j * w + w - 1);
@@ -151,7 +159,10 @@ function cutout(src) {
 (async () => {
   for (const [role, files] of Object.entries(ART_FILES)) {
     const set = {};
-    for (const [k, f] of Object.entries(files)) set[k] = await cutout(f);
+    set.calm = await cutout(files.calm);
+    set.happy = files.happy ? await cutout(files.happy) : set.calm;
+    set.wild = [];
+    for (const f of files.wild) { const c = await cutout(f); if (c) set.wild.push(c); }
     if (!set.calm) continue;
     const el = roleEl(role); if (!el) continue;
     const img = document.createElement('img'); img.className = 'art-img'; img.alt = '';
@@ -162,12 +173,14 @@ function cutout(src) {
 function updateArt(t) {
   for (const [role, A] of Object.entries(ART)) {
     const w = wild[role];
-    let k = 'calm';
-    if (w.on) { const f = t - w.since; k = f < 1.5 ? 'wild1' : f < 3.5 ? 'wild2' : 'wild3'; }
-    else if (playing || stage.classList.contains('ending-demo')) k = 'happy'; // 演奏中、謝幕時開心
-    if (!A.set[k]) k = 'calm';
+    let k = 'calm', im;
+    if (w.on && A.set.wild.length) {
+      const n = A.set.wild.length, lv = Math.min(n - 1, Math.floor((t - w.since) / (WILD_TOTAL / n)));
+      k = 'wild' + (lv + 1); im = A.set.wild[lv];
+    } else if (playing || stage.classList.contains('ending-demo')) { k = 'happy'; im = A.set.happy; } // 演奏中、謝幕時開心
+    if (!im) { k = 'calm'; im = A.set.calm; }
     if (A.cur === k) continue;
-    A.cur = k; const im = A.set[k];
+    A.cur = k;
     A.img.src = im.url;
     // 以待機圖為基準：同一隻角色各張圖比例一致（水攤開會變寬），上限 2.2 倍
     A.img.style.width = Math.min(220, 125 * im.w / A.set.calm.w) + '%';
