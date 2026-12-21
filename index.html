@@ -1119,9 +1119,11 @@
   .stage.lite .hd-bg *:not([class^="conductor-"]) {animation-play-state:paused!important;}
   .hd-bg .bg-static {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;pointer-events:none;}
   .hd-bg.static-bg .bg-static {display:block;}
-  .hd-bg.static-bg > svg > g:not(#layer-conductor) {display:none;}
+  .hd-bg.static-bg > svg > :not(#layer-conductor):not(defs) {display:none;} /* 紙張顆粒濾鏡也已拍進靜態圖，不能留著每張重算 */
   .hd-bg.static-bg > svg {background:none!important;position:relative;z-index:1;}
   .stage.lite .dust i {animation-play-state:paused;}
+  .stage.lite .grain {mix-blend-mode:normal;opacity:.07;} /* 亮點顆粒改用一般疊加，看起來幾乎一樣但不用每張重新混色 */
+  .stage.lite .hd-bg .paper-overlay {display:none;} /* 全螢幕混色層：每張畫面都要重新合成，省效能模式拿掉（顆粒已拍進靜態圖） */
   .stage.lite.climax::after {animation:none;opacity:.6;}
 
 /* ---- 指揮家稱號選擇 ---- */

@@ -816,11 +816,13 @@ async function applyLite(on) {
   if (on !== stage.classList.contains('lite')) { stage.classList.toggle('lite', on); hdBg.classList.toggle('static-bg', on && !!hdBg.querySelector('.bg-static')); }
 }
 function setLite(on, manual) {
-  if (manual) { liteManual = true; try { localStorage.setItem('runaway-conductor:lite', on ? '1' : '0'); } catch { } }
+  if (manual) { liteManual = true; try { localStorage.setItem('runaway-conductor:gfx', on ? 'lite' : 'full'); } catch { } }
   applyLite(on);
   if (manual) showToast(on ? '省效能畫質' : '完整畫質');
 }
-try { const v = localStorage.getItem('runaway-conductor:lite'); if (v === '1') applyLite(true); if (v != null) liteManual = true; } catch { }
+// 預設就用省效能畫質（看起來幾乎一樣，只是背景布簾不擺動）；只有工作人員按 Q 選過「完整畫質」才用完整版
+let wantFull = false; try { wantFull = localStorage.getItem('runaway-conductor:gfx') === 'full'; } catch { }
+if (!wantFull) applyLite(true); else liteManual = true;
 (function watchFps() {
   let n = 0, t0 = 0, slow = 0;
   const f = t => {
