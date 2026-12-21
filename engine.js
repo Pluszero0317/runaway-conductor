@@ -184,6 +184,9 @@ function sfx(kind, combo = 1) {
   if (kind === 'opChord') [48, 60, 64, 67, 72, 76].forEach((n, i) => tone(i ? 'sine' : 'triangle', mtof(n), t + i * 0.035, 1.6, i ? 0.08 : 0.12, master));
   if (kind === 'opTwinkle') [96, 100].forEach((n, i) => tone('sine', mtof(n), t + i * 0.07, 0.25, 0.05, master));
   if (kind === 'opShimmer') [79, 83, 86, 91].forEach((n, i) => tone('sine', mtof(n), t + i * 0.06, 0.4, 0.04, master));
+  if (kind === 'opThud') { noiseHit(t, 0.22, master, 120, 0.25); const o = AC.createOscillator(), e = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.3); o.connect(e); e.connect(master); env(e, t, 0.005, 0.2, 0.35); o.start(t); o.stop(t + 0.45); }
+  if (kind === 'opHop') { const n = [60, 64, 67, 71, 74, 76, 79, 83][(combo - 1) % 8]; tone('triangle', mtof(n), t, 0.18, 0.1, master); tone('sine', mtof(n + 12), t + 0.02, 0.12, 0.04, master); }
+  if (kind === 'opBoing') { const o = AC.createOscillator(), e = AC.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(520, t + 0.12); o.frequency.exponentialRampToValueAtTime(140, t + 0.4); o.connect(e); e.connect(master); env(e, t, 0.01, 0.1, 0.45); o.start(t); o.stop(t + 0.5); }
   if (kind === 'climax') [55, 59, 62, 67].forEach((n, i) => tone('sawtooth', mtof(n), t + i * 0.08, 0.5, 0.06, master));
 }
 
