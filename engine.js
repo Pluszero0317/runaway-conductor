@@ -316,14 +316,18 @@ async function startMainThread() { // 備案：主執行緒輕量版
   }
   throw new Error('骨架模型載入失敗');
 }
-async function initCam() {
+let preWorker = null; // 一打開網頁就先在背景載入骨架模型，按下按鈕時通常已經好了
+async function initCam(step = () => {}) {
   const camP = navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } });
+  camP.then(() => step('cam'), () => {});
   try {
     if (!location.protocol.startsWith('http')) throw new Error('file:// 不能用 worker');
-    worker = await startWorker('full');
+    worker = await (preWorker || startWorker('full'));
+    if (!worker) worker = await startWorker('full');
   } catch (e) { console.warn('改用主執行緒辨識：', e.message || e); worker = null; await startMainThread(); }
+  step('model');
   video.srcObject = await camP;
-  await video.play(); useCam = true; camCv.classList.remove('hidden');
+  await video.play(); step('video'); useCam = true; camCv.classList.remove('hidden');
   if (video.requestVideoFrameCallback) { const loop = () => { onCamFrame(); video.requestVideoFrameCallback(loop); }; video.requestVideoFrameCallback(loop); }
   else setInterval(onCamFrame, 15);
 }
@@ -859,10 +863,38 @@ addEventListener('blur', () => { spaceHeld = false; });
 //  開始畫面：開攝影機 or 鍵盤測試（也順便解鎖瀏覽器的聲音）
 // ------------------------------------------------------------
 const startEl = $('camStart');
+if (location.protocol.startsWith('http')) preWorker = startWorker('full').catch(err => { console.warn('預載骨架模型失敗：', err.message || err); return null; });
+
+// 準備畫面：精靈輪流「準備中」＋進度條（不顯示技術字眼）
+function showLoader() {
+  const kinds = ['fire', 'water', 'crystal', 'plant', 'soil'];
+  const lines = ['火焰精靈正在熱身……', '水滴精靈正在潤喉……', '水晶精靈正在把自己擦亮……', '植物精靈正在伸懶腰……', '泥土精靈正在開嗓……', '精靈們正在找自己的位置……', '樂譜發下去了，大家在翻頁……'];
+  startEl.style.background = 'radial-gradient(ellipse at 50% 45%,#1d0d16,#05060d 70%)';
+  startEl.innerHTML = '<div class="ld"><div class="ld-sp">' + kinds.map(k => '<img src="assets/' + k + '_calm.webp" alt="">').join('') +
+    '</div><p class="ld-msg">精靈們正在準備……</p><div class="ld-bar"><i></i></div><p class="ld-pct">0%</p><p class="ld-tip">瀏覽器若詢問攝影機權限，請按「允許」</p></div>';
+  const imgs = [...startEl.querySelectorAll('.ld-sp img')], msg = startEl.querySelector('.ld-msg'), bar = startEl.querySelector('.ld-bar i'), pct = startEl.querySelector('.ld-pct');
+  const CAP = { start: 34, cam: 55, model: 90, video: 97, done: 100 };
+  let cap = CAP.start, p = 0, li = 0, last = performance.now(), alive = true, done = null;
+  const turn = () => { imgs.forEach((im, i) => im.classList.toggle('on', i === li % 5)); msg.textContent = lines[li % lines.length]; li++; };
+  turn(); const iv = setInterval(turn, 1500);
+  (function tick(now) {
+    if (!alive) return;
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    p += (cap - p) * Math.min(1, dt * (cap === 100 ? 9 : 0.9)); // 慢慢逼近目前階段的上限，不會停住
+    bar.style.width = p.toFixed(1) + '%'; pct.textContent = Math.floor(p) + '%';
+    if (cap === 100 && p > 99.4) { bar.style.width = '100%'; pct.textContent = '100%'; alive = false; clearInterval(iv); done?.(); return; }
+    requestAnimationFrame(tick);
+  })(last);
+  return {
+    step(s) { cap = Math.max(cap, CAP[s] ?? cap); if (s === 'model' && cap < 90) cap = 90; },
+    finish() { cap = 100; msg.textContent = '精靈們準備好了！'; imgs.forEach(im => im.classList.add('on')); return new Promise(r => { done = () => setTimeout(r, 350); }); },
+    stop() { alive = false; clearInterval(iv); }
+  };
+}
 $('btnCam').onclick = async () => {
-  initAudio(); startEl.innerHTML = '<p>載入骨架模型中……</p>';
-  try { await initCam(); startEl.remove(); window.playOpening?.(); }
-  catch (e) { console.error(e); startEl.innerHTML = '<p>攝影機或模型載入失敗：' + e.message + '</p><p>改用鍵盤模式（Enter 開始）</p>'; setTimeout(() => { startEl.remove(); window.playOpening?.(); }, 2500); }
+  initAudio(); const L = showLoader();
+  try { await initCam(L.step); await L.finish(); startEl.remove(); window.playOpening?.(); }
+  catch (e) { console.error(e); L.stop(); startEl.innerHTML = '<p>精靈們找不到攝影機……（' + e.message + '）</p><p>改用鍵盤模式（Enter 開始）</p>'; setTimeout(() => { startEl.remove(); window.playOpening?.(); }, 2500); }
 };
 $('btnKey').onclick = () => { initAudio(); startEl.remove(); window.playOpening?.(); };
 

@@ -722,6 +722,17 @@
 #camStart p{margin:0;opacity:.75}
 #camStart button{font:inherit;font-size:18px;padding:12px 28px;border-radius:999px;border:1px solid #d7b66b;background:#521f32;color:#fff0ce;cursor:pointer}
 #camStart button.alt{background:transparent;font-size:14px}
+#camStart .ld{display:flex;flex-direction:column;align-items:center;gap:14px;width:min(560px,80vw)}
+#camStart .ld-sp{display:flex;gap:18px;align-items:flex-end;height:110px}
+#camStart .ld-sp img{width:78px;height:auto;opacity:.45;transform-origin:50% 100%;filter:saturate(.6);transition:opacity .3s,filter .3s}
+#camStart .ld-sp img.on{opacity:1;filter:none;animation:ldHop .5s ease-in-out infinite alternate}
+@keyframes ldHop{from{transform:translateY(0) scale(1.06,.94)}to{transform:translateY(-16px) scale(.97,1.04)}}
+#camStart .ld-msg{font-size:22px;opacity:1;letter-spacing:.06em;min-height:1.5em}
+#camStart .ld-bar{width:100%;height:14px;border-radius:999px;background:#2a1520;border:1px solid #d7b66b66;overflow:hidden}
+#camStart .ld-bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#b8862f,#f3d38a,#ffe9b5);box-shadow:0 0 12px #f3c46a88}
+#camStart .ld-pct{font-size:15px;opacity:.7;font-variant-numeric:tabular-nums}
+#camStart .ld-tip{font-size:13px;opacity:.45}
+@media(prefers-reduced-motion:reduce){#camStart .ld-sp img.on{animation:none}}
 #camView{position:fixed;right:12px;bottom:12px;z-index:90;width:200px;height:150px;border-radius:8px;border:1px solid #d7b66b66;background:#000;opacity:.85}
 #camView.hidden{display:none}
 #engineDebug{position:fixed;left:8px;bottom:8px;z-index:90;font:12px monospace;color:#7fe3b0;white-space:pre;pointer-events:none}
