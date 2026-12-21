@@ -175,6 +175,8 @@ function sfx(kind, combo = 1) {
   if (!AC) return; const t = AC.currentTime, up = Math.min(combo - 1, 5) * 2; // 連擊越多，成功音越高
   if (kind === 'fix') [72, 76, 79, 84].forEach((n, i) => tone('sine', mtof(n + up), t + i * 0.05, 0.3, 0.18, master));
   if (kind === 'bad') { tone('square', mtof(46), t, 0.2, 0.1, master); tone('square', mtof(47), t, 0.2, 0.1, master); }
+  if (kind === 'tick') tone('triangle', mtof(79), t, 0.08, 0.08, master);
+  if (kind === 'pick') [67, 74].forEach((n, i) => tone('sine', mtof(n), t + i * 0.06, 0.25, 0.14, master));
   if (kind === 'climax') [55, 59, 62, 67].forEach((n, i) => tone('sawtooth', mtof(n), t + i * 0.08, 0.5, 0.06, master));
 }
 
@@ -182,8 +184,8 @@ function sfx(kind, combo = 1) {
 //  手繪角色圖（載入時自動去背），對應組員介面的精靈
 // ------------------------------------------------------------
 const ART_FILES = { // calm 待機、happy 演奏中、wild 失控（依時間逐級變誇張）
-  drum: { calm: 'fire_calm.webp', happy: 'fire_happy.webp', wild: ['fire_angry1.webp', 'fire_angry2.jpg', 'fire_angry3.webp'] },
-  bass: { calm: 'water_calm.webp', happy: 'water_happy.webp', wild: ['water_slow1.webp', 'water_slow2.webp', 'water_slow3.webp'] },
+  drum: { calm: 'fire_calm.webp', happy: 'fire_happy.webp', wild: ['fire_wild1.webp', 'fire_wild2.webp', 'fire_wild3.webp'] },
+  bass: { calm: 'water_calm.webp', happy: 'water_happy.webp', wild: ['water_wild1.webp', 'water_wild2.webp', 'water_wild3.webp'] },
   xylophone: { calm: 'crystal_calm.webp', happy: 'crystal_happy.webp', wild: ['crystal_wild1.webp', 'crystal_wild2.webp', 'crystal_wild3.webp'] },
   synth: { calm: 'plant_calm.webp', wild: ['plant_wild1.webp', 'plant_wild2.webp', 'plant_wild3.webp', 'plant_wild4.webp'] },
   voice: { calm: 'soil_calm.webp', wild: ['soil_wild1.webp', 'soil_wild2.webp', 'soil_wild3.webp', 'soil_wild4.webp'] },
@@ -452,6 +454,31 @@ function stableHit(key, on, dt) { // 舉手、交叉需維持一下下才算；�
   if (D.latched || D.stableFor < ((key === '3' || key === '4') ? CFG.STABLE : 0)) return false;
   D.latched = true; return true;
 }
+// 稱號選擇：在胸前左右揮手＝換一個（往右下一個、往左上一個）；舉手過頭停 1 秒＝確定這一列
+const NM = { hist: [], cool: 0, last: null };
+function nameDrive(t, dt, g, present) {
+  const TPk = window.titlePicker; if (!TPk) return;
+  if (!present || !G.body) { D.raiseFor = 0; TPk.hold(0); NM.hist.length = 0; return; }
+  const b = G.body;
+  if (!g.raise) D.armed = true; // 開場舉的那隻手要先放下，才開始算確定
+  D.raiseFor = (g.raise && D.armed) ? D.raiseFor + dt : 0;
+  TPk.hold(D.raiseFor / CFG.RAISE_HOLD);
+  if (D.raiseFor >= CFG.RAISE_HOLD) { D.raiseFor = 0; D.armed = false; NM.hist.length = 0; TPk.confirm(); return; }
+  // 揮手只看低於頭的手（舉過頭是「確定」），0.45 秒內水平移動超過 0.9 肩寬
+  const hands = [['L', b.L], ['R', b.R]].filter(([, h]) => h.y > b.N.y && h.y < 2.6);
+  NM.hist.push({ t, L: hands.find(h => h[0] === 'L')?.[1].x, R: hands.find(h => h[0] === 'R')?.[1].x });
+  while (NM.hist.length && t - NM.hist[0].t > 0.45) NM.hist.shift();
+  if (t < NM.cool || g.raise) return; // 有手舉高＝正在確定，不算揮手
+  for (const k of ['L', 'R']) {
+    const xs = NM.hist.map(h => h[k]).filter(v => v != null); if (xs.length < 4) continue;
+    const now = xs[xs.length - 1], dRight = now - Math.min(...xs), dLeft = Math.max(...xs) - now;
+    const dir = dRight > 0.9 ? 1 : dLeft > 0.9 ? -1 : 0;
+    if (!dir) continue;
+    // 同一隻手揮完收回來（反方向）不算，1.5 秒內只算同方向；要往回請換另一隻手或停一下
+    if (NM.last && NM.last.k === k && NM.last.dir === -dir && t - NM.last.t < 1.5) { NM.hist.length = 0; NM.last.t = t; return; }
+    TPk.shift(dir); NM.last = { k, dir, t }; NM.cool = t + 0.45; NM.hist.length = 0; return;
+  }
+}
 function drive(t, dt, g) {
   const tut = tutStage(), gs = gp();
   const present = P.ok && t - lastPoseAt < 0.5;
@@ -467,6 +494,7 @@ function drive(t, dt, g) {
     if (D.raiseFor >= CFG.RAISE_HOLD) { D.raiseFor = 0; D.armed = false; window.startConductorRecruitment?.(); }
     return;
   }
+  if (tut === 'naming') { nameDrive(t, dt, g, present); return; }
   if (tut === 'basic') {
     if (!present) { if (t - D.lastInvalid > 2) { D.lastInvalid = t; window.reportConductFeedback?.('not_visible'); } return; }
     D.cycleBeats += newBeats;
@@ -796,7 +824,7 @@ try { const v = localStorage.getItem('runaway-conductor:lite'); if (v === '1') a
 //  鍵盤：測試用與工作人員快捷鍵
 // ------------------------------------------------------------
 const help = document.createElement('div'); help.className = 'staff-help'; help.hidden = true;
-help.textContent = '工作人員快捷鍵\n\nH　顯示／隱藏這個說明\nG　跳過教學，直接進正式演出\nE　簡易模式（單手、小朋友也能玩）\nF　切換骨架模型（精準／輕量）\nQ　切換畫質（省效能／完整）\nEsc　重置回開場\nC　顯示／隱藏攝影機小畫面\nD　除錯資訊\n\n鍵盤測試：Enter 開始、空白鍵＝指揮（連按可控制速度）、1～5＝糾正';
+help.textContent = '工作人員快捷鍵\n\nH　顯示／隱藏這個說明\nG　跳過教學，直接進正式演出\nE　簡易模式（單手、小朋友也能玩）\nF　切換骨架模型（精準／輕量）\nQ　切換畫質（省效能／完整）\nEsc　重置回開場\nC　顯示／隱藏攝影機小畫面\nD　除錯資訊\n\n鍵盤測試：Enter 開始（選稱號：←→ 換、Enter 確定）、空白鍵＝指揮（連按可控制速度）、1～5＝糾正';
 document.body.appendChild(help);
 const badge = document.createElement('div'); badge.className = 'mode-badge'; badge.textContent = '簡易模式'; badge.hidden = true; document.body.appendChild(badge);
 addEventListener('keydown', e => {
@@ -830,3 +858,6 @@ window.__engine = { wild, ART, P, G, D, SC, TEMPO, AT, FX, get playing() { retur
   // 測試用：不用真的攝影機，直接餵入假的骨架位置（座標為 0~1，已鏡像）
   fakePose(pts) { Object.assign(P, pts, { ok: true }); P.sw = Math.max(0.05, Math.hypot(P.ls.x - P.rs.x, P.ls.y - P.rs.y)); lastPoseAt = performance.now() / 1000; useCam = true; },
 }; // 除錯用
+
+window.addEventListener('conductor:title-change', () => sfx('tick'));
+window.addEventListener('conductor:title-confirm', () => sfx('pick'));

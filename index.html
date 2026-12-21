@@ -1112,6 +1112,34 @@
   .hd-bg.static-bg > svg {background:none!important;position:relative;z-index:1;}
   .stage.lite .dust i {animation-play-state:paused;}
   .stage.lite.climax::after {animation:none;opacity:.6;}
+
+/* ---- 指揮家稱號選擇 ---- */
+.name-panel{position:absolute;left:50%;top:50%;z-index:27;width:min(46cqw,82cqh);transform:translate(-50%,-48%) scale(.97);
+  display:flex;flex-direction:column;align-items:center;gap:2.4cqh;padding:4.2cqh 3cqw 3.6cqh;border-radius:1.4cqw;
+  background:rgba(28,18,17,.92);border:1px solid #caa46755;box-shadow:0 2cqh 6cqh #0009;
+  opacity:0;visibility:hidden;pointer-events:none;transition:opacity .5s ease,transform .5s ease,visibility .5s;}
+.stage.show-naming .name-panel{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,-50%) scale(1);}
+.name-panel h2{margin:0 0 .6cqh;font-size:min(2.7cqw,5cqh);font-weight:800;letter-spacing:.08em;color:#f3e3c4;}
+.name-row{display:grid;grid-template-columns:4cqw 1fr 4cqw;align-items:center;width:100%;opacity:.45;transition:opacity .3s;}
+.name-row.active,.name-row.done{opacity:1;}
+.name-arrow{background:none;border:0;color:#e2b55f;font-size:min(4.6cqw,8cqh);line-height:1;cursor:pointer;padding:0;font-family:inherit;}
+.name-row:not(.active) .name-arrow{visibility:hidden;}
+.name-box{position:relative;overflow:hidden;height:min(6.4cqw,11cqh);display:flex;align-items:center;justify-content:center;border-radius:.8cqw;
+  border:1.5px solid #b88d55;background:#3a2622;cursor:pointer;}
+.name-row.active .name-box{border-color:#f0c878;box-shadow:0 0 0 1px #f0c87855,0 0 2.4cqh #f0c87840;}
+.name-row.done .name-box{border-color:#7fbf8a;background:#2d3326;}
+.name-word{position:relative;z-index:1;font-size:min(2.6cqw,4.8cqh);font-weight:800;letter-spacing:.06em;color:#f6e7c8;}
+.name-hold{position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--hold,0));background:linear-gradient(90deg,#f0c87833,#f0c87866);}
+.name-row:not(.active) .name-hold{display:none;}
+.name-box.flip-r .name-word{animation:name-in-r .28s ease-out;} .name-box.flip-l .name-word{animation:name-in-l .28s ease-out;}
+@keyframes name-in-r{from{transform:translateX(30%);opacity:0}} @keyframes name-in-l{from{transform:translateX(-30%);opacity:0}}
+.name-divider{width:100%;height:1px;background:linear-gradient(90deg,transparent,#caa467,transparent);margin-top:.6cqh;}
+.name-preview{margin:0;font-size:min(2.2cqw,4cqh);font-weight:800;color:#ffdc8b;letter-spacing:.06em;min-height:1.3em;}
+.name-hint{margin:0;font-family:"Huninn","Chiron GoRound TC",sans-serif;font-size:min(1.45cqw,2.7cqh);color:#d6bd9a;letter-spacing:.04em;}
+.name-hint strong{color:#f0c878;font-weight:400;}
+.result-name{margin:0 0 .4cqh;font-size:min(2.1cqw,3.9cqh);font-weight:800;color:#ffdc8b;letter-spacing:.08em;}
+.result-name:empty{display:none;}
+@media(prefers-reduced-motion:reduce){.name-panel{transition:none}.name-box .name-word{animation:none!important}}
 </style>
 </head>
 <body>
@@ -1648,6 +1676,14 @@
       <p class="instruction position-status" id="positionHint" aria-live="polite">面向鏡頭，舉高一隻手並維持 1 秒</p>
     </div>
   </section>
+  <section class="name-panel" id="namePanel" aria-hidden="true" aria-label="選擇指揮家稱號">
+    <h2>選擇你的指揮家稱號</h2>
+    <div class="name-row" data-row="0"><button type="button" class="name-arrow" data-d="-1" aria-label="上一個">‹</button><div class="name-box"><span class="name-word"></span><i class="name-hold"></i></div><button type="button" class="name-arrow" data-d="1" aria-label="下一個">›</button></div>
+    <div class="name-row" data-row="1"><button type="button" class="name-arrow" data-d="-1" aria-label="上一個">‹</button><div class="name-box"><span class="name-word"></span><i class="name-hold"></i></div><button type="button" class="name-arrow" data-d="1" aria-label="下一個">›</button></div>
+    <div class="name-divider" aria-hidden="true"></div>
+    <p class="name-preview" id="namePreview"></p>
+    <p class="name-hint" id="nameHint">在胸前<strong>左右揮手</strong>換稱號　・　<strong>舉手停 1 秒</strong>確定</p>
+  </section>
   <section class="arrival" id="arrival" aria-live="polite" aria-hidden="true">
     <strong>指揮家登場！</strong>
     <p>讓我們先試奏一下。</p>
@@ -1683,6 +1719,7 @@
   </section>
   <section class="ending-screen" id="resultScreen" aria-hidden="true" aria-label="個人結算">
     <div class="result-lockup">
+      <p class="result-name" id="endName"></p>
       <h1 id="endTitle">演出完成！</h1>
       <div class="result-score"><strong id="endScore">0</strong><span>分</span></div>
       <div class="result-divider" aria-hidden="true"></div>
@@ -1822,7 +1859,52 @@
     transitionTimers.forEach(clearTimeout);transitionTimers.clear();
   }
   // 舉手開場：成功後先開幕，登場文字淡出，再揭露五位精靈與基本指揮教學。
+  // ---- 稱號選擇：舉手後先選「形容詞＋名詞」，兩列都確定後才開幕 ----
+  const TITLE_WORDS=[
+    ['狂野的','優雅的','熱血的','慢半拍的','愛打瞌睡的','閃閃發光的','不按牌理的','溫柔的','傳說中的','午夜的','迷路的','剛睡醒的'],
+    ['節奏大師','指揮家','精靈馴獸師','火焰指揮','水滴樂長','水晶調音師','森林樂手','泥土男高音','音符魔法師','舞台之王','拍子守護者','交響騎士']];
+  const namePanel=document.getElementById('namePanel'),nameRows=[...namePanel.querySelectorAll('.name-row')];
+  const TP={row:0,idx:[0,0],idle:0};
+  const titleOf=()=>TITLE_WORDS[0][TP.idx[0]]+TITLE_WORDS[1][TP.idx[1]];
+  function renderTitle(){
+    nameRows.forEach((r,i)=>{r.querySelector('.name-word').textContent=TITLE_WORDS[i][TP.idx[i]];r.classList.toggle('active',i===TP.row);r.classList.toggle('done',i<TP.row);});
+    document.getElementById('namePreview').textContent=titleOf();
+    titleHold(0);
+  }
+  function armTitleIdle(){clearTimeout(TP.idle);TP.idle=setTimeout(()=>{if(mode==='naming')titleConfirm();},12000);} // 12 秒沒動作就自動確定，避免卡關
+  function titleShift(d,row){
+    if(mode!=='naming')return;
+    if(row!=null&&row<=1)TP.row=row;
+    const n=TITLE_WORDS[TP.row].length;TP.idx[TP.row]=(TP.idx[TP.row]+d+n)%n;renderTitle();
+    const box=nameRows[TP.row].querySelector('.name-box');box.classList.remove('flip-l','flip-r');void box.offsetWidth;box.classList.add(d>0?'flip-r':'flip-l');
+    window.dispatchEvent(new CustomEvent('conductor:title-change'));armTitleIdle();
+  }
+  function titleHold(p){if(TP.row<nameRows.length)nameRows[TP.row].style.setProperty('--hold',Math.max(0,Math.min(1,p)));}
+  function titleConfirm(){
+    if(mode!=='naming')return;
+    window.dispatchEvent(new CustomEvent('conductor:title-confirm',{detail:{row:TP.row}}));
+    if(TP.row===0){TP.row=1;renderTitle();armTitleIdle();return;}
+    TP.row=2;renderTitle();clearTimeout(TP.idle);
+    window.conductorTitle=titleOf();
+    window.dispatchEvent(new CustomEvent('conductor:title-chosen',{detail:{title:window.conductorTitle}}));
+    later(700,()=>{hideNaming();mode='idle';beginOpening();});
+  }
+  function hideNaming(){clearTimeout(TP.idle);stage.classList.remove('show-naming');namePanel.inert=true;namePanel.setAttribute('aria-hidden','true');}
+  nameRows.forEach((r,i)=>r.querySelectorAll('.name-arrow').forEach(b=>b.addEventListener('click',()=>titleShift(+b.dataset.d,i))));
+  nameRows.forEach((r,i)=>r.querySelector('.name-box').addEventListener('click',()=>{if(i===TP.row)titleConfirm();}));
+  window.titlePicker={shift:titleShift,hold:titleHold,confirm:titleConfirm,get row(){return TP.row;}};
+  namePanel.inert=true;
   function startConductorRecruitment(){
+    if(mode!=='idle')return false;
+    mode='naming';TP.row=0;TP.idx=TITLE_WORDS.map(w=>Math.floor(Math.random()*w.length));window.conductorTitle='';
+    stage.classList.remove('show-recruitment');
+    recruitment.inert=true;recruitment.setAttribute('aria-hidden','true');
+    stage.classList.add('show-naming');namePanel.inert=false;namePanel.setAttribute('aria-hidden','false');
+    renderTitle();armTitleIdle();
+    window.dispatchEvent(new CustomEvent('conductor:naming-start'));
+    return true;
+  }
+  function beginOpening(){
     if(mode!=='idle')return false;
     mode='opening';
     stage.classList.remove('show-recruitment');
@@ -1857,6 +1939,7 @@
     positionHint.textContent=ready?'已就位！舉高一隻手並維持 1 秒':'面向鏡頭，舉高一隻手並維持 1 秒';
   }
   function resetExperience(){
+    hideNaming();window.conductorTitle='';
     resetTutorialState();
     mode='idle';
     stage.classList.remove('show-arrival','intro-reveal');
@@ -2035,7 +2118,7 @@
   }
   function skipToGame(){
     if(mode==='finished'||completed&&mode!=='idle')return false;
-    cancelTransition();stopPreviewHold();
+    cancelTransition();stopPreviewHold();hideNaming();
     completed=true;celebrating=false;mode='between';
     stage.classList.remove('intro-phase','show-recruitment','show-arrival','intro-reveal','show-lesson-intermission','short-transition','practicing','invalid-pose','hold-gesture');
     recruitment.inert=true;recruitment.setAttribute('aria-hidden','true');
@@ -2064,6 +2147,11 @@
     if(e.key==='Escape'){resetExperience();return;}
     if(e.repeat)return;
     if(mode==='idle'){if(e.key==='Enter'){e.preventDefault();startConductorRecruitment();}return;}
+    if(mode==='naming'){
+      if(e.key==='ArrowLeft')titleShift(-1);else if(e.key==='ArrowRight')titleShift(1);
+      else if(e.key==='Enter'||e.code==='Space'){e.preventDefault();titleConfirm();}
+      return;
+    }
     if(mode==='basic'){
       if(e.code==='Space'){e.preventDefault();registerConductCycle();}
       else if(e.key.toLowerCase()==='x')reportConductFeedback('nonstandard');
@@ -2300,12 +2388,12 @@
     const day=localDay(),book=getBook();let rows=Array.isArray(book[day])?book[day]:[];
     const session=String(data.sessionId||((globalThis.crypto?.randomUUID?.())||('session-'+Date.now()+'-'+Math.random())));
     let current=rows.find(r=>r.session===session);
-    if(!current){current={id:Math.max(0,...rows.map(r=>r.id))+1,score:data.score,session};rows.push(current);book[day]=rows;saveBook(book);}
+    if(!current){current={id:Math.max(0,...rows.map(r=>r.id))+1,score:data.score,session,title:window.conductorTitle||''};rows.push(current);book[day]=rows;saveBook(book);}
     return {current,records:ordered(rows)};
   }
   // 預覽範例只存在記憶體，絕不寫入現場排行。
   function demoData(){
-    const records=[{id:11,score:98},{id:8,score:92},{id:13,score:86},{id:4,score:82},{id:2,score:76},{id:12,score:69}];
+    const records=[{id:11,score:98,title:'傳說中的交響騎士'},{id:8,score:92,title:'狂野的節奏大師'},{id:13,score:86,title:'優雅的水晶調音師'},{id:4,score:82,title:'慢半拍的森林樂手'},{id:2,score:76,title:'午夜的火焰指揮'},{id:12,score:69,title:'迷路的泥土男高音'}];
     return {current:records[2],records:ordered(records)};
   }
   function idText(id){return '第 '+String(id).padStart(3,'0')+' 位指揮家';}
@@ -2314,7 +2402,7 @@
     for(let i=0;i<5;i++){
       const r=records[i],tr=document.createElement('tr');
       if(!r)tr.className='missing';else if(r.id===current.id)tr.className='current';
-      for(const value of [String(i+1).padStart(2,'0'),r?idText(r.id):'—',r?String(r.score):'—']){
+      for(const value of [String(i+1).padStart(2,'0'),r?(r.title||idText(r.id)):'—',r?String(r.score):'—']){
         const td=document.createElement('td');td.textContent=value;tr.appendChild(td);
       }
       $('rankRows').appendChild(tr);
@@ -2322,7 +2410,7 @@
     const place=records.findIndex(r=>r.id===current.id)+1;
     $('rankYou').replaceChildren(document.createTextNode('本次排名　'));
     const p=document.createElement('strong');p.textContent='第 '+place+' 名';$('rankYou').appendChild(p);
-    const suffix=document.createElement('span');suffix.className='rank-id';suffix.textContent='　｜　'+idText(current.id);$('rankYou').appendChild(suffix);
+    const suffix=document.createElement('span');suffix.className='rank-id';suffix.textContent='　｜　'+(current.title?current.title+'（'+idText(current.id)+'）':idText(current.id));$('rankYou').appendChild(suffix);
   }
   function animateScore(score){
     const batch=token,started=performance.now();
@@ -2341,7 +2429,7 @@
     result.setAttribute('aria-hidden','false');ranking.setAttribute('aria-hidden','true');
     $('endTitle').textContent=data.corrected===data.total?'演出完成！':'演出結束！';
     $('endDetail').textContent='成功糾正 '+data.corrected+'／'+data.total+' 次';
-    $('endScore').textContent='0';animateScore(data.score);renderRanks(rankData);
+    $('endScore').textContent='0';animateScore(data.score);$('endName').textContent=rankData.current.title||window.conductorTitle||'';renderRanks(rankData);
     window.engineEnding?.(data);
     after(duration.result,()=>{
       mode='result-fade';stage.classList.remove('show-result');result.setAttribute('aria-hidden','true');
