@@ -177,6 +177,13 @@ function sfx(kind, combo = 1) {
   if (kind === 'bad') { tone('square', mtof(46), t, 0.2, 0.1, master); tone('square', mtof(47), t, 0.2, 0.1, master); }
   if (kind === 'tick') tone('triangle', mtof(79), t, 0.08, 0.08, master);
   if (kind === 'pick') [67, 74].forEach((n, i) => tone('sine', mtof(n), t + i * 0.06, 0.25, 0.14, master));
+  // 開場動畫音效
+  if (kind === 'opChaos') tone('triangle', mtof(55 + ((Math.random() * 24) | 0)), t, 0.3, 0.09, master, (Math.random() - 0.5) * 160);
+  if (kind === 'opSwish') { const o = AC.createOscillator(), e = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(260, t); o.frequency.exponentialRampToValueAtTime(1500, t + 0.28); o.connect(e); e.connect(master); env(e, t, 0.02, 0.07, 0.3); o.start(t); o.stop(t + 0.4); }
+  if (kind === 'opTap') { tone('square', mtof(88), t, 0.03, 0.06, master); tone('sine', mtof(76), t, 0.06, 0.12, master); }
+  if (kind === 'opChord') [48, 60, 64, 67, 72, 76].forEach((n, i) => tone(i ? 'sine' : 'triangle', mtof(n), t + i * 0.035, 1.6, i ? 0.08 : 0.12, master));
+  if (kind === 'opTwinkle') [96, 100].forEach((n, i) => tone('sine', mtof(n), t + i * 0.07, 0.25, 0.05, master));
+  if (kind === 'opShimmer') [79, 83, 86, 91].forEach((n, i) => tone('sine', mtof(n), t + i * 0.06, 0.4, 0.04, master));
   if (kind === 'climax') [55, 59, 62, 67].forEach((n, i) => tone('sawtooth', mtof(n), t + i * 0.08, 0.5, 0.06, master));
 }
 
@@ -480,6 +487,7 @@ function nameDrive(t, dt, g, present) {
   }
 }
 function drive(t, dt, g) {
+  if (window.openingPlaying) { D.raiseFor = 0; return; } // 開場動畫播放中不收舉手
   const tut = tutStage(), gs = gp();
   const present = P.ok && t - lastPoseAt < 0.5;
   const newBeats = G.beats - D.beatSeen; D.beatSeen = G.beats;
@@ -715,7 +723,7 @@ function exitAttract() {
   stopMusic(false);
 }
 function attractTick(t, dt, present) {
-  const idle = tutStage() === 'idle' && AC && !$('camStart');
+  const idle = tutStage() === 'idle' && AC && !$('camStart') && !window.openingPlaying;
   if (!idle) { exitAttract(); AT.idle = 0; return; }
   if (present) { exitAttract(); return; }
   AT.idle += dt;
@@ -824,7 +832,7 @@ try { const v = localStorage.getItem('runaway-conductor:lite'); if (v === '1') a
 //  鍵盤：測試用與工作人員快捷鍵
 // ------------------------------------------------------------
 const help = document.createElement('div'); help.className = 'staff-help'; help.hidden = true;
-help.textContent = '工作人員快捷鍵\n\nH　顯示／隱藏這個說明\nG　跳過教學，直接進正式演出\nE　簡易模式（單手、小朋友也能玩）\nF　切換骨架模型（精準／輕量）\nQ　切換畫質（省效能／完整）\nEsc　重置回開場\nC　顯示／隱藏攝影機小畫面\nD　除錯資訊\n\n鍵盤測試：Enter 開始（選稱號：←→ 換、Enter 確定）、空白鍵＝指揮（連按可控制速度）、1～5＝糾正';
+help.textContent = '工作人員快捷鍵\n\nH　顯示／隱藏這個說明\nG　跳過教學，直接進正式演出\nE　簡易模式（單手、小朋友也能玩）\nF　切換骨架模型（精準／輕量）\nQ　切換畫質（省效能／完整）\nO　重播開場動畫\nEsc　重置回開場\nC　顯示／隱藏攝影機小畫面\nD　除錯資訊\n\n鍵盤測試：Enter 開始（選稱號：←→ 換、Enter 確定）、空白鍵＝指揮（連按可控制速度）、1～5＝糾正';
 document.body.appendChild(help);
 const badge = document.createElement('div'); badge.className = 'mode-badge'; badge.textContent = '簡易模式'; badge.hidden = true; document.body.appendChild(badge);
 addEventListener('keydown', e => {
@@ -837,6 +845,7 @@ addEventListener('keydown', e => {
   if (k === 'h') help.hidden = !help.hidden;
   if (k === 'e') { easy = !easy; badge.hidden = !easy; }
   if (k === 'g') window.skipToGame?.();
+  if (k === 'o') window.playOpening?.();
   if (k === 'f') switchModel();
   if (k === 'q') setLite(!stage.classList.contains('lite'), true);
 });
@@ -849,10 +858,10 @@ addEventListener('blur', () => { spaceHeld = false; });
 const startEl = $('camStart');
 $('btnCam').onclick = async () => {
   initAudio(); startEl.innerHTML = '<p>載入骨架模型中……</p>';
-  try { await initCam(); startEl.remove(); }
-  catch (e) { console.error(e); startEl.innerHTML = '<p>攝影機或模型載入失敗：' + e.message + '</p><p>改用鍵盤模式（Enter 開始）</p>'; setTimeout(() => startEl.remove(), 2500); }
+  try { await initCam(); startEl.remove(); window.playOpening?.(); }
+  catch (e) { console.error(e); startEl.innerHTML = '<p>攝影機或模型載入失敗：' + e.message + '</p><p>改用鍵盤模式（Enter 開始）</p>'; setTimeout(() => { startEl.remove(); window.playOpening?.(); }, 2500); }
 };
-$('btnKey').onclick = () => { initAudio(); startEl.remove(); };
+$('btnKey').onclick = () => { initAudio(); startEl.remove(); window.playOpening?.(); };
 
 window.__engine = { wild, ART, P, G, D, SC, TEMPO, AT, FX, get playing() { return playing; }, get easy() { return easy; },
   // 測試用：不用真的攝影機，直接餵入假的骨架位置（座標為 0~1，已鏡像）
@@ -860,4 +869,5 @@ window.__engine = { wild, ART, P, G, D, SC, TEMPO, AT, FX, get playing() { retur
 }; // 除錯用
 
 window.addEventListener('conductor:title-change', () => sfx('tick'));
+window.__sfx = sfx;
 window.addEventListener('conductor:title-confirm', () => sfx('pick'));
