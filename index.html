@@ -1742,7 +1742,7 @@
       </div>
     </section>
   </section>
-  <div class="conduct-cue">維持雙手水平開合</div>
+  <div class="conduct-cue" id="conductCue">維持雙手水平開合</div>
   <section class="intro-card game-result" id="gameResult" aria-live="polite" hidden>
     <h1 id="gameResultTitle">演出完成！</h1>
     <p id="gameResultText"></p>
@@ -1969,8 +1969,10 @@
     });
     return true;
   }
+  const kbTip=t=>window.kbMode?'（鍵盤：'+t+'）':''; // 鍵盤測試模式：在動作說明後面補上對應按鍵
   function setConductorTrackingReady(ready){
     if(mode!=='idle')return;
+    if(window.kbMode){positionHint.textContent='鍵盤測試：按 Enter 開始';return;}
     positionHint.textContent=ready?'已就位！舉高一隻手並維持 1 秒':'面向鏡頭，舉高一隻手並維持 1 秒';
   }
   function resetExperience(){
@@ -1990,7 +1992,7 @@
     mode='basic';basicCount=0;index=0;completed=false;celebrating=false;
     stage.classList.remove('practicing','hold-gesture','teaching-complete','invalid-pose','corrected-once');
     spirits.forEach(el=>el.classList.remove('needs-correction','just-corrected'));
-    heading.textContent='雙手水平開合';brief.textContent='跟著示範，完成 4 次「開、合」';
+    heading.textContent='雙手水平開合';brief.textContent='跟著示範，完成 4 次「開、合」'+kbTip('連按空白鍵');
     canvas.setAttribute('aria-label','水平開合手勢動畫示範');
     feedback.textContent='';count.textContent='0 / 4';
     dots.forEach((el,i)=>{el.hidden=i===4;el.classList.remove('filled','active');el.classList.toggle('active',i===0);});
@@ -2085,7 +2087,7 @@
       el.classList.remove('needs-correction','just-corrected');
       el.classList.toggle('needs-correction',el.dataset.role===current().role);
     });
-    heading.textContent=current().title;brief.textContent=current().brief;
+    heading.textContent=current().title;brief.textContent=current().brief+kbTip(current().hold?'按住 '+current().key+' 三秒':'按 '+current().key);
     canvas.setAttribute('aria-label',current().label+'手勢動畫示範');
     feedback.textContent='';setHold(0);
     dots.forEach((el,i)=>el.classList.toggle('active',i===index));
@@ -2259,7 +2261,7 @@
   function stopHold(){keyboardHoldAt=null;setHold(0);}
   function showPrompt(k){
     active=k;promptKey=k;activeSince=performance.now();celebrating=false;stopHold();
-    const c=roster[k];cueRole.textContent=c.name;cueCommand.textContent=c.command;cueFeedback.textContent='';
+    const c=roster[k];cueRole.textContent=c.name+(window.kbMode?'　・　鍵盤：'+(c.hold?'按住 ':'按 ')+k:'');cueCommand.textContent=c.command;cueFeedback.textContent='';
     canvas.setAttribute('aria-label',c.command+'手勢示意');
     holdGroup.hidden=!c.hold;cue.classList.remove('invalid','corrected');
     cue.classList.add('visible');cue.setAttribute('aria-hidden','false');

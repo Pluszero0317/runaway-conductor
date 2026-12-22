@@ -900,7 +900,16 @@ $('btnCam').onclick = async () => {
   try { await initCam(L.step); await L.finish(); startEl.remove(); window.playOpening?.(); }
   catch (e) { console.error(e); L.stop(); startEl.innerHTML = '<p>精靈們找不到攝影機……（' + e.message + '）</p><p>改用鍵盤模式（Enter 開始）</p>'; setTimeout(() => { startEl.remove(); window.playOpening?.(); }, 2500); }
 };
-$('btnKey').onclick = () => { initAudio(); startEl.remove(); window.playOpening?.(); };
+$('btnKey').onclick = () => { initAudio(); applyKeyboardHints(); startEl.remove(); window.playOpening?.(); };
+// 鍵盤測試模式：畫面上的手勢說明都補上對應按鍵，工作人員不用背
+function applyKeyboardHints() {
+  window.kbMode = true;
+  const KEY = { drum: '1', bass: '2', xylophone: '3', synth: '4', voice: '按住 5' };
+  for (const el of spiritEls) { const c = el.querySelector('.spirit-cue'); if (c) c.textContent = CUE_TEXT[el.dataset.role] + '〔' + KEY[el.dataset.role] + '〕'; }
+  const ph = $('positionHint'); if (ph) ph.textContent = '鍵盤測試：按 Enter 開始';
+  const nh = $('nameHint'); if (nh) nh.innerHTML = '按 <strong>← →</strong> 換稱號　・　按 <strong>Enter</strong> 確定';
+  const cc = $('conductCue'); if (cc) cc.textContent = '按住空白鍵指揮';
+}
 
 window.__engine = { wild, ART, P, G, D, SC, TEMPO, AT, FX, get playing() { return playing; }, get easy() { return easy; },
   // 測試用：不用真的攝影機，直接餵入假的骨架位置（座標為 0~1，已鏡像）

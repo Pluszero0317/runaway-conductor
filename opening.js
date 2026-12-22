@@ -63,9 +63,11 @@
     playing = false; window.openingPlaying = false;
     timers.forEach(clearTimeout); timers = [];
     stage.classList.remove('opening-play');
-    ov.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'forwards' }).onfinish = () => {
-      ov.hidden = true; anims.forEach(a => a.cancel()); anims = [];
-    };
+    const fade = ov.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'forwards' });
+    let done = false;
+    const close = () => { if (done || playing) return; done = true; ov.hidden = true; fade.cancel(); anims.forEach(a => a.cancel()); anims = []; };
+    fade.onfinish = close;
+    setTimeout(close, 450); // 保險：瀏覽器在背景時動畫可能不會播完，遮罩不能留著蓋住遊戲
     window.dispatchEvent(new CustomEvent('conductor:opening-done'));
   }
 
