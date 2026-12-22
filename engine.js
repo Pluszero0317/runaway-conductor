@@ -288,13 +288,14 @@ let useCam = false, lastPoseAt = -99, lastVT = -1, busy = false, model = 'full';
 let worker = null, workerReady = false, mainPose = null;
 const video = $('camVideo'), camCv = $('camView'), cg = camCv.getContext('2d');
 const P = { ok: false };
+let autoModelChecked = false;
 const PERF = { poseMs: 0, camFps: 0, camN: 0, camT: 0, renderFps: 0, rN: 0, rT: 0, frames: 0, where: '-' };
 
 function startWorker(kind) {
   return new Promise((res, rej) => {
     let w;
     try { w = new Worker('pose-worker.js'); } catch (e) { rej(e); return; }
-    const to = setTimeout(() => rej(new Error('worker 逾時')), 30000);
+    const to = setTimeout(() => { try { w.terminate(); } catch { } rej(new Error('worker 逾時')); }, 30000); // 逾時就關掉，免得舊的還在背景載模型
     w.onmessage = ({ data: m }) => {
       if (m.type === 'ready') { clearTimeout(to); workerReady = true; model = m.model; PERF.where = 'worker/' + m.delegate; PERF.frames = 0; PERF.poseMs = 0; res(w); }
       else if (m.type === 'result') onResult(m.lm, m.ms);
@@ -381,7 +382,7 @@ function onResult(lm, ms) {
   busy = false;
   PERF.poseMs += (ms - PERF.poseMs) * (PERF.frames < 10 ? 0.5 : 0.08); PERF.frames++;
   // 完整模型太慢就自動換輕量版（只在一開始判斷一次）
-  if (worker && model === 'full' && PERF.frames === 60 && PERF.poseMs > 45) switchModel('lite');
+  if (worker && !autoModelChecked && PERF.frames === 60) { autoModelChecked = true; if (model === 'full' && PERF.poseMs > 45) switchModel('lite'); } // 工作人員按 F 換回精準版後不再自動改
   const t = performance.now() / 1000;
   if (!lm || lm[11][2] < 0.5 || lm[12][2] < 0.5) { P.ok = false; return; }
   const cx = 1 - (lm[11][0] + lm[12][0]) / 2;
@@ -500,7 +501,7 @@ function drive(t, dt, g) {
   const newBeats = G.beats - D.beatSeen; D.beatSeen = G.beats;
 
   // 有人離開太久：回到招募畫面
-  if (tut !== 'idle') { D.lostFor = present ? 0 : D.lostFor + dt; if (D.lostFor > CFG.LOST_RESET && window.resetTutorial) { D.lostFor = 0; window.resetTutorial(); return; } }
+  if (tut !== 'idle' && tut !== 'finished') { D.lostFor = present ? 0 : D.lostFor + dt; if (D.lostFor > CFG.LOST_RESET && window.resetTutorial) { D.lostFor = 0; window.resetTutorial(); return; } }
 
   if (tut === 'idle') {
     if (D.ready !== present) { D.ready = present; window.setConductorTrackingReady?.(present); }
@@ -613,7 +614,7 @@ window.engineEnding = data => {
     : avgBpm >= 128 ? '火上加油'
     : avgBpm <= 92 ? '慢板大師'
     : grade === 'B' ? '漸入佳境' : '新星指揮家';
-  $('endTitle').textContent = { perfect: '完美演出！', ok: '演出完成！', chaos: '全場大亂……但演出完成了！' }[SC.mood];
+  $('endTitle').textContent = { perfect: '完美演出！', ok: '演出完成！', chaos: '全場大亂……\n但演出完成了！' }[SC.mood];
   $('endGrade').textContent = grade; $('endBadge').textContent = badge; $('endExtra').hidden = false;
   stage.classList.remove('end-perfect', 'end-ok', 'end-chaos'); stage.classList.add('end-' + SC.mood);
   const fig = $('endPhoto');
@@ -750,6 +751,7 @@ addEventListener('conductor:start', () => exitAttract());
 addEventListener('conductor:curtain-open', () => startMusic());
 addEventListener('conductor:preview-finish', () => { stopMusic(true); SC.on = false; climax = false; TEMPO.mul = 1; stage.classList.remove('climax', 'first-teach'); });
 addEventListener('conductor:experience-reset', () => {
+  D.ready = null; D.lostFor = 0; // 介面把「已就位」文字重設了，下一格要重新回報
   stopMusic(false); SC.on = false; SC.photo = null; SC.mood = 'perfect'; climax = false; resetTempo();
   stage.classList.remove('climax', 'first-teach', 'end-perfect', 'end-ok', 'end-chaos');
   const ex = $('endExtra'); if (ex) ex.hidden = true; const ph = $('endPhoto'); if (ph) ph.hidden = true;
@@ -853,7 +855,7 @@ addEventListener('keydown', e => {
   if (k === 'c') camCv.classList.toggle('hidden');
   if (k === 'h') help.hidden = !help.hidden;
   if (k === 'e') { easy = !easy; badge.hidden = !easy; }
-  if (k === 'g') window.skipToGame?.();
+  if (k === 'g' && !$('camStart')) window.skipToGame?.();
   if (k === 'o') window.playOpening?.();
   if (k === 'f') switchModel();
   if (k === 'q') setLite(!stage.classList.contains('lite'), true);

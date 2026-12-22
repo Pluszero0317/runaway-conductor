@@ -651,7 +651,7 @@
   background:rgba(14,12,20,.48);border-radius:.65cqw;
   box-shadow:0 .6cqh 3cqh rgba(5,5,12,.2);
 }
-.result-lockup h1 {font-size:min(3.05cqw,5.8cqh);line-height:1.16;letter-spacing:.09em;font-weight:750;margin:0;}
+.result-lockup h1 {font-size:min(3.05cqw,5.8cqh);line-height:1.16;letter-spacing:.09em;font-weight:750;margin:0;white-space:pre-line;text-align:center;}
 .result-score {display:flex;align-items:baseline;justify-content:center;gap:.8cqw;line-height:.95;color:#f6d48a;white-space:nowrap;}
 .result-score strong {
   font-family:"Huninn","Chiron GoRound TC","Microsoft JhengHei",sans-serif;font-size:min(8.1cqw,15.3cqh);font-weight:700;font-style:italic;
@@ -1908,7 +1908,7 @@
   }
   function armTitleIdle(){clearTimeout(TP.idle);TP.idle=setTimeout(()=>{if(mode==='naming')titleConfirm();},12000);} // 12 秒沒動作就自動確定，避免卡關
   function titleShift(d,row){
-    if(mode!=='naming')return;
+    if(mode!=='naming'||TP.row>1)return; // 兩列都確定後的 0.7 秒過場不再接受換字
     if(row!=null&&row<=1)TP.row=row;
     const n=TITLE_WORDS[TP.row].length;TP.idx[TP.row]=(TP.idx[TP.row]+d+n)%n;renderTitle();
     const box=nameRows[TP.row].querySelector('.name-box');box.classList.remove('flip-l','flip-r');void box.offsetWidth;box.classList.add(d>0?'flip-r':'flip-l');
@@ -1916,7 +1916,7 @@
   }
   function titleHold(p){if(TP.row<nameRows.length)nameRows[TP.row].style.setProperty('--hold',Math.max(0,Math.min(1,p)));}
   function titleConfirm(){
-    if(mode!=='naming')return;
+    if(mode!=='naming'||TP.row>1)return; // 避免重複確定而讓開幕流程跑兩次
     window.dispatchEvent(new CustomEvent('conductor:title-confirm',{detail:{row:TP.row}}));
     if(TP.row===0){TP.row=1;renderTitle();armTitleIdle();return;}
     TP.row=2;renderTitle();clearTimeout(TP.idle);
@@ -2180,7 +2180,7 @@
   // 鍵盤僅模擬既有遊戲手勢判定；5 須維持三秒，X 可模擬動作不標準。
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'){resetExperience();return;}
-    if(e.repeat)return;
+    if(e.repeat||document.getElementById('camStart'))return; // 開始遮罩還在：還沒選攝影機／鍵盤，不能在後面偷跑
     if(mode==='idle'){if(e.key==='Enter'){e.preventDefault();startConductorRecruitment();}return;}
     if(mode==='naming'){
       if(e.key==='ArrowLeft')titleShift(-1);else if(e.key==='ArrowRight')titleShift(1);
@@ -2520,6 +2520,11 @@
   <button id="btnCam">開啟攝影機</button>
   <button id="btnKey" class="alt">不開攝影機，用鍵盤測試</button>
 </div>
+<script>
+// 直接雙擊 index.html（file://）時，瀏覽器會擋下遊戲主程式，按鈕會沒反應：改成告訴使用者正確的開法
+if(location.protocol==='file:'){const s=document.getElementById('camStart');
+  s.innerHTML='<h1>請用啟動檔開啟遊戲</h1><p>直接雙擊 index.html 時，瀏覽器會擋下遊戲程式。</p><p>Windows：雙擊資料夾裡的 <b>Start-Windows.bat</b><br>Mac：對 <b>Start-Mac.command</b> 按右鍵 →「打開」</p><p>或直接用線上版：pluszero0317.github.io/runaway-conductor</p>';}
+</script>
 <canvas id="camView" class="hidden" width="320" height="240"></canvas>
 <video id="camVideo" playsinline muted style="display:none"></video>
 <div id="engineDebug"></div>
