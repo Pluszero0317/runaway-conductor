@@ -1036,6 +1036,10 @@
   /* 新布簾比較寬：最外側兩隻精靈往內收 */
   #stage .spirit[data-role=drum] {--x:21% !important;}
   #stage .spirit[data-role=voice] {--x:79% !important;}
+  /* 依站位決定前後：前排火、土 → 中排水、草 → 後排水晶（失控放大時前排永遠蓋在後排上面） */
+  #stage .ensemble .spirit[data-role=drum],#stage .ensemble .spirit[data-role=voice] {z-index:3 !important;}
+  #stage .ensemble .spirit[data-role=bass],#stage .ensemble .spirit[data-role=synth] {z-index:2 !important;}
+  #stage .ensemble .spirit[data-role=xylophone] {z-index:1 !important;}
   .stage.breaking .hd-bg {filter:brightness(.62) saturate(.75);}
   .stage.breaking .hd-bg [class^="conductor-"] {animation-play-state:paused;}
   .hd-bg #layer-conductor {transform-box:view-box;transform-origin:960px 1080px;}
